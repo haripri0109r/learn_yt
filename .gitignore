@@ -20,8 +20,22 @@ check-worker.mjs
 test-ext-dom.mjs
 test-id.mjs
 test-id.ts
+test-ext-debug.mjs
+gen.cjs
 *.test.mjs
 *.debug.mjs
+
+# Python debug / inspection scripts (development only)
+check_all_chips.py
+check_cards.py
+check_dom_state.py
+check_global_css.py
+check_rects.py
+find_chips.py
+get_logs.py
+inspect_storage.py
+update_storage.py
+metadata.json
 
 # Temp puppeteer scripts
 /temp_puppeteer/

@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "FocusTube",
+  "name": "LearnYT",
   "version": "1.1.0",
   "description": "Transform YouTube into a dedicated learning platform. Block entertainment, allow only your topic.",
+  "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "tabs"],
   "host_permissions": ["*://*.youtube.com/*"],
   "content_scripts": [
@@ -28,7 +29,8 @@
     "type": "module"
   },
   "action": {
-    "default_popup": "index.html"
+    "default_popup": "index.html",
+    "default_title": "LearnYT"
   },
   "options_ui": {
     "page": "options.html",
