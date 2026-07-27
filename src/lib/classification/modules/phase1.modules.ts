@@ -11,7 +11,7 @@
  */
 
 import {
-  ClassificationModule, ModuleResult, NormalizedMetadata, SessionContext, NegativeSignals,
+  ClassificationModule, ModuleResult, NormalizedMetadata, SessionContext, ContentCategory, NegativeSignals,
 } from '../types';
 import { getCompiledTaxonomy } from '../taxonomy';
 import { getTopicSynonyms } from '../nlp/topic-synonyms';
@@ -55,7 +55,7 @@ export class EduScorerModule implements ClassificationModule {
       score,
       weight: 1.0,
       matchedKeywords: [...new Set(matchedKeywords)].slice(0, 15),
-      matchedCategories: [...matchedCategories] as any,
+      matchedCategories: [...matchedCategories] as ContentCategory[],
       reasons: score > 0
         ? [`Educational signals (${score.toFixed(0)}): ${[...new Set(matchedKeywords)].slice(0, 5).join(', ')}`]
         : ['No educational signals detected'],
@@ -94,7 +94,7 @@ export class EntScorerModule implements ClassificationModule {
       score,
       weight: 1.0,
       matchedKeywords: [...new Set(matchedKeywords)].slice(0, 15),
-      matchedCategories: [...matchedCategories] as any,
+      matchedCategories: [...matchedCategories] as ContentCategory[],
       reasons: score > 0
         ? [`Entertainment signals (${score.toFixed(0)}): ${[...new Set(matchedKeywords)].slice(0, 5).join(', ')}`]
         : ['No entertainment signals detected'],

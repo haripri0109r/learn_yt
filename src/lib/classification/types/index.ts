@@ -1,5 +1,5 @@
 /**
- * FocusTube Classification Engine — All TypeScript Interfaces & Enums
+ * LearnYT Classification Engine — All TypeScript Interfaces & Enums
  *
  * This is the single source of truth for all types used across
  * the classification pipeline. Every module imports from here.

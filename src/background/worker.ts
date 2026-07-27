@@ -1,6 +1,7 @@
 import { expandKeywords } from './keyword-expansion';
 import { handleSessionMessage } from './session-handlers';
 import { setupTabCleanup, performStartupSweep } from './tab-cleanup';
+import { SessionState } from '../types';
 
 // On install or startup, sweep orphaned sessions
 chrome.runtime.onInstalled.addListener(performStartupSweep);
@@ -22,7 +23,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           let activeSession = null;
           for (const key of Object.keys(data)) {
             if (key.startsWith('session_')) {
-              const sess = data[key] as any;
+              const sess = data[key] as SessionState;
               if (sess && sess.status === 'active') {
                 activeSession = { ...sess, isMirror: true, hiddenCount: 0, shownCount: 0 };
                 break;

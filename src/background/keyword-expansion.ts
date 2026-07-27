@@ -70,14 +70,14 @@ export async function expandKeywords(topic: string): Promise<string[]> {
 
   // 4. User-defined custom keywords from storage
   try {
-    const data = await chrome.storage.local.get('focustube_keywords');
-    if (data.focustube_keywords && data.focustube_keywords[topic]) {
-      const custom = data.focustube_keywords[topic] as string[];
+    const data = await chrome.storage.local.get('learnyt_keywords');
+    if (data.learnyt_keywords && data.learnyt_keywords[topic]) {
+      const custom = data.learnyt_keywords[topic] as string[];
       custom.forEach(k => result.add(k.toLowerCase()));
     }
     // Also check case-insensitive custom keywords
-    if (data.focustube_keywords) {
-      for (const [key, keywords] of Object.entries(data.focustube_keywords as Record<string, string[]>)) {
+    if (data.learnyt_keywords) {
+      for (const [key, keywords] of Object.entries(data.learnyt_keywords as Record<string, string[]>)) {
         if (key.toLowerCase() === topicLower) {
           keywords.forEach(k => result.add(k.toLowerCase()));
         }

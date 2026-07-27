@@ -21,7 +21,7 @@ export function healthCheck(pageType: PageType, retryInterval = 500, maxTime = 3
       
       elapsed += retryInterval;
       if (elapsed >= maxTime) {
-        console.warn(`FocusTube: Root element ${rootSelector} not found within ${maxTime}ms. Filters might be delayed or inactive.`);
+        console.warn(`LearnYT: Root element ${rootSelector} not found within ${maxTime}ms. Filters might be delayed or inactive.`);
         return resolve(false);
       }
       

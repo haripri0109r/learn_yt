@@ -1,5 +1,5 @@
 /**
- * DOM Selectors for FocusTube Filtering
+ * DOM Selectors for LearnYT Filtering
  *
  * YouTube uses Polymer web components (ytd-*) for its UI.
  * These selectors target the current YouTube DOM structure as of 2024-2025.

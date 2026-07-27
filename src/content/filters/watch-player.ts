@@ -1,6 +1,7 @@
 import { UserPrefs, VideoDecisionCache } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
 import { debugLogSync } from '../../lib/debug';
+import { escapeHtml } from '../../lib/escape-html';
 
 let playerObserver: MutationObserver | null = null;
 let currentAbortController: AbortController | null = null;
@@ -207,11 +208,11 @@ function blockPlayer(topic: string): void {
   }
 
   // 4. Inject Overlay
-  if (!document.getElementById('focustube-player-blocker')) {
+  if (!document.getElementById('learnyt-player-blocker')) {
     const parent = document.querySelector('#player-container-outer, #primary-inner') || document.body;
     
     const blocker = document.createElement('div');
-    blocker.id = 'focustube-player-blocker';
+    blocker.id = 'learnyt-player-blocker';
     blocker.style.cssText = `
       position: absolute; top: 0; left: 0; width: 100%; height: 100%; min-height: 400px;
       background: rgba(15, 15, 15, 0.85); backdrop-filter: blur(10px);
@@ -228,7 +229,7 @@ function blockPlayer(topic: string): void {
       </h2>
       <p style="color: #aaa; font-size: 16px; max-width: 400px; margin: 0;">
         This video is not related to your learning session.<br/>
-        Current Focus: <strong style="color: #3ea6ff;">${topic || 'Learning'}</strong>
+        Current Focus: <strong style="color: #3ea6ff;">${escapeHtml(topic || 'Learning')}</strong>
       </p>
       <div style="display: flex; gap: 12px; margin-top: 12px;">
         <button id="ft-player-home" style="
@@ -278,7 +279,7 @@ function forcePause(e: Event) {
 }
 
 export function removePlayerBlocker(): void {
-  const blocker = document.getElementById('focustube-player-blocker');
+  const blocker = document.getElementById('learnyt-player-blocker');
   if (blocker) blocker.remove();
 
   clearPreemptivePausing();

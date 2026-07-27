@@ -1,5 +1,5 @@
 /**
- * FocusTube Classification Engine — Public Façade
+ * LearnYT Classification Engine — Public Façade
  *
  * Single import point for all content scripts.
  * Creates and manages the singleton engine instance with all Phase 1 modules registered.

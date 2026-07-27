@@ -1,11 +1,12 @@
 import { SelectorConfig } from '../../config/selectors.config';
+import { escapeHtml } from '../../lib/escape-html';
 
 /**
  * Applies Shorts filtering when the user is on the /shorts/* route.
  * Blocks the entire Shorts player and shows a redirect overlay.
  */
 export function applyShortsFilter(topic: string, defaultTopic: string): void {
-  if (document.getElementById('focustube-shorts-blocker')) return;
+  if (document.getElementById('learnyt-shorts-blocker')) return;
 
   // Hide the Shorts player
   const shortsContainer = document.querySelector('ytd-shorts') as HTMLElement | null;
@@ -20,7 +21,7 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
   }
 
   const blocker = document.createElement('div');
-  blocker.id = 'focustube-shorts-blocker';
+  blocker.id = 'learnyt-shorts-blocker';
   blocker.style.cssText = `
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
     background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 100%);
@@ -39,15 +40,15 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
       Shorts are blocked
     </h2>
     <p style="color: #aaa; font-size: 16px; text-align: center; max-width: 400px; margin: 0;">
-      Stay focused on <strong style="color: #3ea6ff;">${searchTopic}</strong>.<br/>
+      Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.<br/>
       Shorts are a distraction from your learning session.
     </p>
     <div style="display: flex; gap: 12px; margin-top: 8px;">
-      <a href="${searchUrl}" style="
+      <a href="${escapeHtml(searchUrl)}" style="
         background-color: #3ea6ff; color: #0f0f0f; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;
         transition: opacity 0.2s;
-      ">📚 Back to ${searchTopic}</a>
+      ">📚 Back to ${escapeHtml(searchTopic)}</a>
       <a href="/" style="
         background: transparent; color: #3ea6ff; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;
@@ -66,19 +67,19 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
 export function hideShortsShelvesInPage(onHide: () => void): void {
   // Hide all reel shelves (Shorts rows)
   const shelves = document.querySelectorAll(
-    `${SelectorConfig.shorts.shelf}:not([data-focustube-hidden="true"]),
-     ${SelectorConfig.shorts.item}:not([data-focustube-hidden="true"])`
+    `${SelectorConfig.shorts.shelf}:not([data-learnyt-hidden="true"]),
+     ${SelectorConfig.shorts.item}:not([data-learnyt-hidden="true"])`
   );
 
   shelves.forEach((el) => {
-    el.setAttribute('data-focustube-hidden', 'true');
+    el.setAttribute('data-learnyt-hidden', 'true');
     (el as HTMLElement).style.setProperty('display', 'none', 'important');
     onHide();
   });
 }
 
 export function restoreShorts(): void {
-  const blocker = document.getElementById('focustube-shorts-blocker');
+  const blocker = document.getElementById('learnyt-shorts-blocker');
   if (blocker) blocker.remove();
 
   const shortsEl = document.querySelector(SelectorConfig.shorts.player);

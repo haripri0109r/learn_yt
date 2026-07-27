@@ -1,5 +1,5 @@
 /**
- * FocusTube Classification Engine — Component Versions
+ * LearnYT Classification Engine — Component Versions
  *
  * Every major subsystem exposes a version string.
  * These versions are embedded in ClassificationResult and cache keys,

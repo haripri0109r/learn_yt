@@ -181,14 +181,14 @@ function onNavigation(pageType: PageType): void {
 }
 
 function removePreloadCss(): void {
-  const el = document.getElementById('focustube-preload');
+  const el = document.getElementById('learnyt-preload');
   if (el) el.remove();
 }
 
 function injectGlobalBlockerCss(): void {
-  if (document.getElementById('focustube-global-css')) return;
+  if (document.getElementById('learnyt-global-css')) return;
   const style = document.createElement('style');
-  style.id = 'focustube-global-css';
+  style.id = 'learnyt-global-css';
   style.textContent = `
     /* Hide end-screen video recommendations */
     .ytp-endscreen-content { display: none !important; }
@@ -208,14 +208,14 @@ function injectGlobalBlockerCss(): void {
       overflow: visible !important;
     }
 
-    /* Global Anti-Flicker: Hide any video/short that hasn't been processed by FocusTube yet */
-    ytd-video-renderer:not([data-focustube-hidden]),
-    ytd-grid-video-renderer:not([data-focustube-hidden]),
-    ytd-rich-item-renderer:not([data-focustube-hidden]),
-    ytd-compact-video-renderer:not([data-focustube-hidden]),
-    ytd-reel-item-renderer:not([data-focustube-hidden]),
-    yt-lockup-view-model:not([data-focustube-hidden]),
-    ytd-channel-renderer:not([data-focustube-hidden]) {
+    /* Global Anti-Flicker: Hide any video/short that hasn't been processed by LearnYT yet */
+    ytd-video-renderer:not([data-learnyt-hidden]),
+    ytd-grid-video-renderer:not([data-learnyt-hidden]),
+    ytd-rich-item-renderer:not([data-learnyt-hidden]),
+    ytd-compact-video-renderer:not([data-learnyt-hidden]),
+    ytd-reel-item-renderer:not([data-learnyt-hidden]),
+    yt-lockup-view-model:not([data-learnyt-hidden]),
+    ytd-channel-renderer:not([data-learnyt-hidden]) {
       opacity: 0 !important;
       pointer-events: none !important;
     }
@@ -224,7 +224,7 @@ function injectGlobalBlockerCss(): void {
 }
 
 function removeGlobalBlockerCss(): void {
-  const el = document.getElementById('focustube-global-css');
+  const el = document.getElementById('learnyt-global-css');
   if (el) el.remove();
 }
 

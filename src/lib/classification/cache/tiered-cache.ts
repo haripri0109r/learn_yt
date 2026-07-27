@@ -58,7 +58,7 @@ export class TieredCache {
   async warmFromStorage(): Promise<void> {
     try {
       const stored = await chrome.storage.local.get(STORAGE_KEY);
-      const entries: Record<string, ClassificationResult> = stored[STORAGE_KEY] ?? {};
+      const entries: Record<string, ClassificationResult> = (stored[STORAGE_KEY] ?? {}) as Record<string, ClassificationResult>;
       let loaded = 0;
       for (const [key, value] of Object.entries(entries)) {
         if (loaded >= L1_CAPACITY / 2) break; // only warm half capacity
@@ -82,7 +82,7 @@ export class TieredCache {
     if (Object.keys(toWrite).length === 0) return;
     try {
       const stored = await chrome.storage.local.get(STORAGE_KEY);
-      const existing: Record<string, ClassificationResult> = stored[STORAGE_KEY] ?? {};
+      const existing: Record<string, ClassificationResult> = (stored[STORAGE_KEY] ?? {}) as Record<string, ClassificationResult>;
       const merged = { ...existing, ...toWrite };
       // Trim to last 5000 entries to prevent unbounded growth
       const trimmed = Object.fromEntries(Object.entries(merged).slice(-5000));

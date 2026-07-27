@@ -1,5 +1,6 @@
 import { PageType } from '../../types';
 import { debugLogSync } from '../../lib/debug';
+import { escapeHtml } from '../../lib/escape-html';
 
 const BLOCKED_ROUTES: Set<PageType> = new Set([
   'trending',
@@ -39,9 +40,9 @@ export function applyRouteBlocker(pageType: PageType, topic: string, defaultTopi
   }
 
   // Inject overlay if it doesn't exist
-  if (!document.getElementById('focustube-route-blocker')) {
+  if (!document.getElementById('learnyt-route-blocker')) {
     const blocker = document.createElement('div');
-    blocker.id = 'focustube-route-blocker';
+    blocker.id = 'learnyt-route-blocker';
     blocker.style.cssText = `
       position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
       background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 100%);
@@ -57,11 +58,11 @@ export function applyRouteBlocker(pageType: PageType, topic: string, defaultTopi
     blocker.innerHTML = `
       <div style="font-size: 64px; margin-bottom: 8px;">🚫</div>
       <h2 style="font-size: 28px; margin: 0; font-weight: 700; text-align: center;">
-        ${capitalizedRoute} is blocked
+        ${escapeHtml(capitalizedRoute)} is blocked
       </h2>
       <p style="color: #aaa; font-size: 16px; text-align: center; max-width: 400px; margin: 0;">
         This section is disabled during Focus Mode.<br/>
-        Stay focused on <strong style="color: #3ea6ff;">${searchTopic}</strong>.
+        Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.
       </p>
       <div style="display: flex; gap: 12px; margin-top: 8px;">
         <a href="/" style="
@@ -79,7 +80,7 @@ export function applyRouteBlocker(pageType: PageType, topic: string, defaultTopi
 }
 
 export function removeRouteBlocker(): void {
-  const blocker = document.getElementById('focustube-route-blocker');
+  const blocker = document.getElementById('learnyt-route-blocker');
   if (blocker) blocker.remove();
 
   const appContainer = document.querySelector('ytd-app') as HTMLElement | null;

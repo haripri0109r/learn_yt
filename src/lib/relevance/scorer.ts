@@ -1,5 +1,5 @@
 /**
- * FocusTube — Relevance Scorer
+ * LearnYT — Relevance Scorer
  *
  * Scores a video's relevance to the user's learning topic using multiple
  * weighted signals. The default bias is always toward HIDING — a video must

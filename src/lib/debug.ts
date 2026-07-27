@@ -1,20 +1,23 @@
 /**
- * FocusTube Debug Logger
+ * LearnYT Debug Logger
  *
  * All debug logging is gated behind the `focustube_debug` storage key.
  * In production, this is a no-op. Enable via DevTools console:
  *   chrome.storage.local.set({ focustube_debug: true })
  */
 
-let debugEnabled: boolean | null = true; // null = not yet loaded
+// false = disabled by default in production; will be updated after first storage read
+let debugEnabled = false;
 
-async function isDebugEnabled(): Promise<boolean> {
-  return true; // Always return true for debugging phase
-}
-
-// Listen for runtime changes to debug flag
+// Load the debug flag from storage once on module load
 if (typeof chrome !== 'undefined' && chrome.storage) {
   try {
+    // 'focustube_debug' is preserved for backward compatibility
+    chrome.storage.local.get('focustube_debug', (data) => {
+      debugEnabled = !!data.focustube_debug;
+    });
+
+    // Keep the flag in sync if the user toggles it at runtime
     chrome.storage.onChanged.addListener((changes) => {
       if (changes.focustube_debug) {
         debugEnabled = !!changes.focustube_debug.newValue;
@@ -29,6 +32,7 @@ export type DebugCategory =
   | 'METADATA'
   | 'SCORER'
   | 'FILTER'
+  | 'FILTER_V2'
   | 'OBSERVER'
   | 'SPA'
   | 'KEYWORD'
@@ -45,24 +49,23 @@ export interface DebugEntry {
 
 /**
  * Log a debug message if debug mode is enabled.
- * Uses async storage check on first call, sync cache thereafter.
  */
 export async function debugLog(
   category: DebugCategory,
   data: unknown
 ): Promise<void> {
-  if (!(await isDebugEnabled())) return;
+  if (!debugEnabled) return;
   const entry: DebugEntry = { category, timestamp: Date.now(), data };
   // eslint-disable-next-line no-console
   console.log(`[FT:${category}]`, entry.data);
 }
 
 /**
- * Synchronous version — only logs if cache is already loaded and true.
+ * Synchronous version — only logs if the debug flag is already loaded and true.
  * Safe to call inside tight loops (no async overhead).
  */
 export function debugLogSync(category: DebugCategory, data: unknown): void {
-  if (debugEnabled !== true) return;
+  if (!debugEnabled) return;
   // eslint-disable-next-line no-console
   console.log(`[FT:${category}]`, data);
 }

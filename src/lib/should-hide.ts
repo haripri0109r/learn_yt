@@ -1,5 +1,5 @@
 /**
- * FocusTube — should-hide adapter
+ * LearnYT — should-hide adapter
  *
  * Thin compatibility shim that bridges the legacy `shouldHide()` API
  * (called from content script observers) to the new v2.2 Classification Engine.

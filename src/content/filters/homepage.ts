@@ -12,6 +12,7 @@
 import { SelectorConfig } from '../../config/selectors.config';
 import { UserPrefs } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
+import { escapeHtml } from '../../lib/escape-html';
 import {
   extractMetadata,
   processedElements,
@@ -55,13 +56,14 @@ function renderLearningHeader(_root: Element, topic: string): void {
     font-family: Roboto, Arial, sans-serif;
   `;
 
+  const safeTopic = escapeHtml(topic);
   header.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
       <div style="display:flex; align-items:center; gap:12px;">
         <span style="font-size:20px;">🎓</span>
         <div>
           <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#3ea6ff; letter-spacing:1.5px; line-height:1;">Focus Session</div>
-          <div style="font-size:16px; font-weight:700; color:#fff; margin-top:2px;">${topic}</div>
+          <div style="font-size:16px; font-weight:700; color:#fff; margin-top:2px;">${safeTopic}</div>
         </div>
       </div>
       <div style="display:flex; gap:8px; flex-shrink:0;">
@@ -72,7 +74,7 @@ function renderLearningHeader(_root: Element, topic: string): void {
     <div style="position:relative; max-width:700px; width:100%;">
       <span style="position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:15px; color:#888; pointer-events:none; z-index:1;">🔍</span>
       <input type="text" id="ft-header-search-input"
-        placeholder='Search for "${topic}" tutorials, courses...'
+        placeholder='Search for &quot;${safeTopic}&quot; tutorials, courses...'
         style="width:100%; box-sizing:border-box; padding:11px 16px 11px 42px; border-radius:22px; border:1.5px solid #3a3a3a; background:#1a1a1a; color:#fff; font-size:14px; outline:none; font-family:Roboto,Arial,sans-serif; transition:border-color 0.2s;"
         autocomplete="off"
         onfocus="this.style.borderColor='#3ea6ff'"
@@ -186,7 +188,7 @@ export function applyHomepageFilter(
             hideElement(innerEl as HTMLElement, onHide);
             // Also visually collapse the section wrapper
             (el as HTMLElement).style.setProperty('display', 'none', 'important');
-            el.setAttribute('data-focustube-hidden', 'true');
+            el.setAttribute('data-learnyt-hidden', 'true');
           } else {
             showElement(innerEl as HTMLElement, onShow);
           }
@@ -225,11 +227,11 @@ export function applyHomepageFilter(
 
 function checkHomepageFallback(root: Element, topic: string): void {
   // Exclude the learning header and the fallback itself from the queries
-  const visibleItems = Array.from(root.querySelectorAll('[data-focustube-hidden="false"]'))
+  const visibleItems = Array.from(root.querySelectorAll('[data-learnyt-hidden="false"]'))
     .filter(el => el.id !== 'ft-learning-header' && el.id !== 'ft-homepage-fallback');
   const existingFallback = document.getElementById('ft-homepage-fallback');
 
-  const processedCount = Array.from(root.querySelectorAll('[data-focustube-hidden]'))
+  const processedCount = Array.from(root.querySelectorAll('[data-learnyt-hidden]'))
     .filter(el => el.id !== 'ft-learning-header' && el.id !== 'ft-homepage-fallback').length;
 
   if (visibleItems.length === 0 && processedCount > 0) {
@@ -257,7 +259,7 @@ function checkHomepageFallback(root: Element, topic: string): void {
         <div style="font-size: 36px; margin-bottom: 12px;">🎯</div>
         <h3 style="color: #fff; margin-bottom: 8px;">All recommendations filtered</h3>
         <p style="margin: 0; color: #888; font-size: 14px;">
-          Use the search bar in the Focus header above to search for "${topic}" videos.
+          Use the search bar in the Focus header above to search for &ldquo;${escapeHtml(topic)}&rdquo; videos.
         </p>
       `;
       

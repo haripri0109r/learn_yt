@@ -2,6 +2,7 @@ import { SessionState, SessionRecord } from '../types';
 import { expandKeywords } from './keyword-expansion';
 import { recordDailyStats, getPrefs } from '../lib/storage';
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function handleSessionMessage(message: any, sender: chrome.runtime.MessageSender, sendResponse: (res: any) => void) {
   const { type, tabId } = message;
   
@@ -138,8 +139,12 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     else {
       sendResponse({ error: 'Unknown session message type' });
     }
-  } catch (err: any) {
-    sendResponse({ error: err.message });
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      sendResponse({ error: err.message });
+    } else {
+      sendResponse({ error: String(err) });
+    }
   }
 }
 

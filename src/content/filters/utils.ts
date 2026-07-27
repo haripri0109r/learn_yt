@@ -47,7 +47,7 @@ export function resetProcessedElements(): void {
  * Uses `display: none !important` to override YouTube's inline and class styles.
  */
 export function hideElement(el: HTMLElement, onHide: () => void): void {
-  el.setAttribute('data-focustube-hidden', 'true');
+  el.setAttribute('data-learnyt-hidden', 'true');
   el.style.setProperty('display', 'none', 'important');
   onHide();
 }
@@ -57,7 +57,7 @@ export function hideElement(el: HTMLElement, onHide: () => void): void {
  * Does NOT set `display: block` — we let YouTube control its own layout.
  */
 export function showElement(el: HTMLElement, onShow: () => void): void {
-  el.setAttribute('data-focustube-hidden', 'false');
+  el.setAttribute('data-learnyt-hidden', 'false');
   el.style.removeProperty('display');
   onShow();
 }

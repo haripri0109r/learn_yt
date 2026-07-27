@@ -1,6 +1,7 @@
 import { UserPrefs } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
 import { debugLogSync } from '../../lib/debug';
+import { escapeHtml } from '../../lib/escape-html';
 
 /**
  * Checks if the current channel page belongs to an entertainment channel.
@@ -48,9 +49,9 @@ function blockChannel(channelName: string): void {
   }
 
   // Inject overlay if it doesn't exist
-  if (!document.getElementById('focustube-channel-blocker')) {
+  if (!document.getElementById('learnyt-channel-blocker')) {
     const blocker = document.createElement('div');
-    blocker.id = 'focustube-channel-blocker';
+    blocker.id = 'learnyt-channel-blocker';
     blocker.style.cssText = `
       position: fixed; top: 56px; left: 0; width: 100vw; height: calc(100vh - 56px);
       background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 100%);
@@ -67,7 +68,7 @@ function blockChannel(channelName: string): void {
         Channel Blocked
       </h2>
       <p style="color: #aaa; font-size: 16px; max-width: 450px; margin: 0; line-height: 1.5;">
-        <strong style="color: #fff;">${channelName}</strong> appears to be an entertainment channel.<br/>
+        <strong style="color: #fff;">${escapeHtml(channelName)}</strong> appears to be an entertainment channel.<br/>
         Its videos, shorts, and playlists are hidden during Focus Mode.
       </p>
       <div style="display: flex; gap: 12px; margin-top: 12px;">
@@ -87,7 +88,7 @@ function blockChannel(channelName: string): void {
 }
 
 export function removeChannelBlocker(): void {
-  const blocker = document.getElementById('focustube-channel-blocker');
+  const blocker = document.getElementById('learnyt-channel-blocker');
   if (blocker) blocker.remove();
 
   const pageManager = document.querySelector('#page-manager') as HTMLElement | null;

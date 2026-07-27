@@ -9,6 +9,7 @@ export async function getSession(tabId: number): Promise<SessionState | null> {
 }
 
 export async function getPrefs(): Promise<UserPrefs> {
+  // 'focustube_prefs' is preserved for backward compatibility
   const data = await chrome.storage.local.get('focustube_prefs');
   return (data.focustube_prefs as UserPrefs) || {
     alwaysOn: false,
@@ -24,6 +25,7 @@ export async function getPrefs(): Promise<UserPrefs> {
 }
 
 export async function getAnalytics(): Promise<AnalyticsData> {
+  // 'focustube_analytics' is preserved for backward compatibility
   const data = await chrome.storage.local.get('focustube_analytics');
   return (data.focustube_analytics as AnalyticsData) || { dailyStats: {} };
 }

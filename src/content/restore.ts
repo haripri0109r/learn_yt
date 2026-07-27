@@ -8,9 +8,9 @@
  */
 
 export function restoreAllHiddenElements(): void {
-  const hiddenElements = document.querySelectorAll('[data-focustube-hidden]');
+  const hiddenElements = document.querySelectorAll('[data-learnyt-hidden]');
   hiddenElements.forEach((el) => {
-    el.removeAttribute('data-focustube-hidden');
+    el.removeAttribute('data-learnyt-hidden');
     (el as HTMLElement).style.removeProperty('display');
   });
 

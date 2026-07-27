@@ -51,7 +51,7 @@ export function applySearchFilter(
     if (processedElements.has(el)) return;
 
     // Skip elements already hidden by a parent shelf
-    if (el.closest('[data-focustube-hidden="true"]')) {
+    if (el.closest('[data-learnyt-hidden="true"]')) {
       markAsProcessed(el);
       return;
     }
@@ -90,10 +90,10 @@ export function applySearchFilter(
 }
 
 function checkSearchFallback(root: Element): void {
-  const visibleItems = root.querySelectorAll('[data-focustube-hidden="false"]');
+  const visibleItems = root.querySelectorAll('[data-learnyt-hidden="false"]');
   const existingFallback = document.getElementById('ft-search-fallback');
 
-  if (visibleItems.length === 0 && root.querySelectorAll('[data-focustube-hidden]').length > 0) {
+  if (visibleItems.length === 0 && root.querySelectorAll('[data-learnyt-hidden]').length > 0) {
     if (!existingFallback) {
       const fallback = document.createElement('div');
       fallback.id = 'ft-search-fallback';

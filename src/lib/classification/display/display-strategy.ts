@@ -38,7 +38,7 @@ export class DisplayStrategy {
 export class DOMRenderer {
   apply(tier: DisplayTier, element: HTMLElement, result: ClassificationResult): void {
     // Reset any previous state
-    element.removeAttribute('data-focustube-tier');
+    element.removeAttribute('data-learnyt-tier');
 
     switch (tier) {
       case 'PINNED':    this.pin(element, result);    break;
@@ -49,8 +49,8 @@ export class DOMRenderer {
   }
 
   private pin(el: HTMLElement, result: ClassificationResult): void {
-    el.setAttribute('data-focustube-tier', 'pinned');
-    el.setAttribute('data-focustube-hidden', 'false');
+    el.setAttribute('data-learnyt-tier', 'pinned');
+    el.setAttribute('data-learnyt-hidden', 'false');
     el.style.removeProperty('display');
     el.style.removeProperty('opacity');
     el.style.removeProperty('max-height');
@@ -58,7 +58,7 @@ export class DOMRenderer {
     if (!el.querySelector('.ft-pin-badge')) {
       const badge = document.createElement('div');
       badge.className = 'ft-pin-badge';
-      badge.title = `FocusTube: Top Match (${result.confidence}% confidence)`;
+      badge.title = `LearnYT: Top Match (${result.confidence}% confidence)`;
       badge.textContent = '📚';
       badge.style.cssText = 'position:absolute;top:4px;left:4px;z-index:9999;font-size:18px;pointer-events:none;';
       el.style.position = 'relative';
@@ -67,8 +67,8 @@ export class DOMRenderer {
   }
 
   private show(el: HTMLElement): void {
-    el.setAttribute('data-focustube-tier', 'normal');
-    el.setAttribute('data-focustube-hidden', 'false');
+    el.setAttribute('data-learnyt-tier', 'normal');
+    el.setAttribute('data-learnyt-hidden', 'false');
     el.style.removeProperty('display');
     el.style.removeProperty('opacity');
     el.style.removeProperty('max-height');
@@ -76,8 +76,8 @@ export class DOMRenderer {
   }
 
   private collapse(el: HTMLElement): void {
-    el.setAttribute('data-focustube-tier', 'collapsed');
-    el.setAttribute('data-focustube-hidden', 'false');
+    el.setAttribute('data-learnyt-tier', 'collapsed');
+    el.setAttribute('data-learnyt-hidden', 'false');
     el.style.removeProperty('display');
     el.style.setProperty('opacity', '0.45', 'important');
     el.style.setProperty('filter', 'grayscale(30%)', 'important');
@@ -89,7 +89,7 @@ export class DOMRenderer {
       el.style.setProperty('filter', 'none', 'important');
     }, { once: false });
     el.addEventListener('mouseleave', () => {
-      if (el.getAttribute('data-focustube-tier') === 'collapsed') {
+      if (el.getAttribute('data-learnyt-tier') === 'collapsed') {
         el.style.setProperty('opacity', '0.45', 'important');
         el.style.setProperty('filter', 'grayscale(30%)', 'important');
       }
@@ -97,8 +97,8 @@ export class DOMRenderer {
   }
 
   private hide(el: HTMLElement): void {
-    el.setAttribute('data-focustube-tier', 'hidden');
-    el.setAttribute('data-focustube-hidden', 'true');
+    el.setAttribute('data-learnyt-tier', 'hidden');
+    el.setAttribute('data-learnyt-hidden', 'true');
     el.style.setProperty('display', 'none', 'important');
   }
 }

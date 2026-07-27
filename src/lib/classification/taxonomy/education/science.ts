@@ -1,6 +1,6 @@
 import { TaxonomyCategoryModule } from '../../types';
 const m: TaxonomyCategoryModule = {
-  category: 'SCIENCE', type: 'EDU', version: '1.0.0',
+  category: 'BIOLOGY', type: 'EDU', version: '1.0.0',
   subtopics: {
     chemistry: { weight: 45, keywords: ['chemistry','organic chemistry','inorganic chemistry','physical chemistry','reaction mechanism','chemical bonding','periodic table','stoichiometry','thermochemistry','electrochemistry','spectroscopy','polymer','biochemistry','analytical chemistry'] },
     biology: { weight: 45, keywords: ['biology','cell biology','molecular biology','genetics','dna','rna','protein synthesis','evolution','ecology','microbiology','immunology','neuroscience','anatomy','physiology','botany','zoology','biotechnology','crispr','gene editing'] },

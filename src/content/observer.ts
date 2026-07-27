@@ -1,5 +1,5 @@
 /**
- * FocusTube MutationObserver
+ * LearnYT MutationObserver
  *
  * Watches the YouTube DOM for newly inserted video cards and applies
  * the appropriate filter. Uses a debounced trailing-edge callback with
@@ -22,6 +22,7 @@ import { applyRouteBlocker, removeRouteBlocker } from './filters/route-blocker';
 import { applyChannelFilter, removeChannelBlocker } from './filters/channel';
 import { applyWatchPlayerFilter, setupWatchPlayerObserver, disconnectPlayerObserver, removePlayerBlocker } from './filters/watch-player';
 import { applyNotificationsFilter } from './filters/notifications';
+import { debugLogSync } from '../lib/debug';
 
 let currentObserver: MutationObserver | null = null;
 let videoObserver: MutationObserver | null = null;
@@ -150,7 +151,7 @@ export function setupObserver(
 // ---------------------------------------------------------------------------
 
 function processFilters(pageType: PageType, keywords: string[], topic: string, prefs: UserPrefs): void {
-  console.log('[FT:OBSERVER]', { pageType, keywordsCount: keywords.length, keywords, filterHome: prefs.filterHome });
+  debugLogSync('OBSERVER', { pageType, keywordsCount: keywords.length, keywords, filterHome: prefs.filterHome });
   if (pageType === 'home' || pageType === 'subscriptions') {
     if (prefs.filterHome) {
       applyHomepageFilter(keywords, topic, onHideCallback, onShowCallback, prefs);

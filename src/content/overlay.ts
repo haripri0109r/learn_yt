@@ -1,8 +1,9 @@
 import seedData from '../data/keyword-seeds.json';
 import { SessionRecord } from '../types';
+import { escapeHtml } from '../lib/escape-html';
 
 export async function mountOverlay(tabId: number) {
-  if (document.getElementById('focustube-overlay')) return;
+  if (document.getElementById('learnyt-overlay')) return;
   
   // Force scroll to top first while the page is still scrollable
   window.scrollTo(0, 0);
@@ -17,7 +18,7 @@ export async function mountOverlay(tabId: number) {
   }, 50);
 
   const container = document.createElement('div');
-  container.id = 'focustube-overlay';
+  container.id = 'learnyt-overlay';
   container.style.cssText = `
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -59,7 +60,7 @@ async function hydrateOverlay(container: HTMLElement, tabId: number) {
   }
 
   const topTopicsHtml = topTopics.map(t => 
-    `<button class="ft-suggestion" style="background:#272727; border:none; border-radius:16px; padding:8px 16px; color:#fff; cursor:pointer; margin:4px; font-size:14px; transition: background 0.2s;">${t}</button>`
+    `<button class="ft-suggestion" style="background:#272727; border:none; border-radius:16px; padding:8px 16px; color:#fff; cursor:pointer; margin:4px; font-size:14px; transition: background 0.2s;">${escapeHtml(t)}</button>`
   ).join('');
 
   container.innerHTML = `
@@ -114,7 +115,7 @@ async function hydrateOverlay(container: HTMLElement, tabId: number) {
 }
 
 export function unmountOverlay() {
-  const el = document.getElementById('focustube-overlay');
+  const el = document.getElementById('learnyt-overlay');
   if (el) el.remove();
   document.documentElement.style.removeProperty('overflow');
   document.body.style.removeProperty('overflow');

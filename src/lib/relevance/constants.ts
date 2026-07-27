@@ -1,5 +1,5 @@
 /**
- * FocusTube — Relevance Classification Constants
+ * LearnYT — Relevance Classification Constants
  *
  * These lists power the scoring engine. They are intentionally comprehensive
  * to maximize catch rate. Maintenance: add terms here when you find content
