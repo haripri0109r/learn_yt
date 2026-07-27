@@ -1,10 +1,10 @@
-# FocusTube 🚀
+# LearnYT 🚀
 
 Transform YouTube into a distraction-free learning environment.
 
 ## 📖 Overview
 
-FocusTube is a browser extension designed to help students, developers, and lifelong learners stay productive on YouTube. The extension reduces distractions by filtering non-educational content, blocking Shorts, and prioritizing learning-focused videos, enabling users to maintain focus while studying or researching.
+LearnYT is a browser extension designed to help students, developers, and lifelong learners stay productive on YouTube. The extension reduces distractions by filtering non-educational content, blocking Shorts, and prioritizing learning-focused videos, enabling users to maintain focus while studying or researching.
 
 ## ✨ Features
 
@@ -13,7 +13,7 @@ FocusTube is a browser extension designed to help students, developers, and life
 * 🧹 Distraction-free homepage experience
 * 📺 Channel whitelisting and management
 * ⚙️ Customizable filtering preferences
-* 💾 Persistent local storage using IndexedDB
+* 💾 Persistent local storage using `chrome.storage.local`
 * 🔄 Real-time feed filtering
 * 🚀 Lightweight and fast performance
 * 🔒 Privacy-focused (all data stored locally)
@@ -22,18 +22,18 @@ FocusTube is a browser extension designed to help students, developers, and life
 
 ### Frontend
 
-* React
-* TypeScript
-* Tailwind CSS
+* React 19
+* TypeScript 5
+* Vite 6
 
 ### Browser Extension
 
-* Plasmo Framework
-* Chrome Extension API
+* Chrome Extension Manifest V3
+* Chrome Extension APIs (`chrome.storage`, `chrome.tabs`, `chrome.runtime`)
 
 ### Storage
 
-* IndexedDB
+* `chrome.storage.local` — all data stored on-device, never transmitted
 
 ## 🏗️ Architecture
 
@@ -59,7 +59,7 @@ Clean Learning Feed
 
 YouTube is one of the best learning platforms available today, but recommendation algorithms often promote entertainment content, Shorts, and distractions that reduce productivity.
 
-FocusTube helps users:
+LearnYT helps users:
 
 * Stay focused on educational content
 * Reduce time wasted on distractions
@@ -71,8 +71,8 @@ FocusTube helps users:
 ### Clone Repository
 
 ```bash
-git clone https://github.com/yourusername/focustube.git
-cd focustube
+git clone https://github.com/yourusername/learnyt.git
+cd learnyt
 ```
 
 ### Install Dependencies
@@ -112,9 +112,9 @@ Add screenshots here:
 
 ## 🔒 Privacy
 
-FocusTube does not collect, transmit, or sell user data.
+LearnYT does not collect, transmit, or sell user data.
 
-All preferences and settings are stored locally on the user's device using IndexedDB.
+All preferences and settings are stored locally on the user's device using `chrome.storage.local`.
 
 ## 🌟 Future Enhancements
 

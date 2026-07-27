@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AnalyticsData, DailyStats, SessionRecord, UserPrefs } from '../types';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -244,7 +244,7 @@ export default function App() {
 
   // All-time totals
   let totalAllowed = 0, totalBlocked = 0, totalShorts = 0, totalLearningSeconds = 0;
-  for (const day of Object.values(analytics.dailyStats)) {
+  for (const day of Object.values(analytics.dailyStats) as DailyStats[]) {
     totalAllowed += day.allowed || 0;
     totalBlocked += day.blocked || 0;
     totalShorts += day.shortsBlocked || 0;
@@ -268,7 +268,7 @@ export default function App() {
 
   // Top topics
   const topicCounts: Record<string, number> = {};
-  for (const day of Object.values(analytics.dailyStats)) {
+  for (const day of Object.values(analytics.dailyStats) as DailyStats[]) {
     for (const [topic, count] of Object.entries(day.topics ?? {})) {
       topicCounts[topic] = (topicCounts[topic] || 0) + count;
     }
@@ -354,7 +354,7 @@ export default function App() {
           <span style={{ fontSize: 28 }}>🎓</span>
           <div>
             <div style={{ fontSize: 22, fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
-              FocusTube
+              LearnYT
             </div>
             <div style={{ fontSize: 13, color: '#888' }}>Learning Dashboard</div>
           </div>
@@ -469,7 +469,7 @@ export default function App() {
             <StatCard
               icon="📅"
               label="Sessions"
-              value={history.length}
+              value={String(history.length)}
               accent="#a855f7"
             />
             <StatCard
@@ -591,7 +591,7 @@ export default function App() {
               No sessions yet
             </div>
             <div style={{ maxWidth: 360, margin: '0 auto', lineHeight: 1.6 }}>
-              Start a focus session from the FocusTube popup to begin tracking your learning.
+              Start a focus session from the LearnYT popup to begin tracking your learning.
             </div>
           </div>
         )}

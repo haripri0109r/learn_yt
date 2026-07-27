@@ -36,7 +36,7 @@ export default function App() {
     });
   }, []);
 
-  const handleChange = (key: keyof UserPrefs, val: any) => {
+  const handleChange = (key: keyof UserPrefs, val: UserPrefs[keyof UserPrefs]) => {
     setPrefs(p => ({ ...p, [key]: val }));
   };
 
@@ -125,7 +125,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'focustube-history.csv');
+    link.setAttribute('download', 'learnyt-history.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -193,7 +193,7 @@ export default function App() {
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-8">
           <GraduationCap className="w-8 h-8 text-blue-600" />
-          <h1 className="text-3xl font-bold tracking-tight">FocusTube Options</h1>
+          <h1 className="text-3xl font-bold tracking-tight">LearnYT Options</h1>
         </div>
         
         {/* ─── Career Path Section ─── */}
@@ -474,7 +474,7 @@ export default function App() {
             Privacy Policy
           </h2>
           <div className="text-sm text-slate-600 space-y-4">
-            <p><strong>FocusTube is designed with privacy as the core principle.</strong></p>
+            <p><strong>LearnYT is designed with privacy as the core principle.</strong></p>
             <ul className="list-disc pl-5 space-y-2 text-slate-500">
               <li>All focus session data (history, duration, stats) is stored <strong>locally on your device</strong> using Chrome Local Storage.</li>
               <li>We do <strong>not</strong> send your data to any remote servers, cloud databases, or third-party analytics services.</li>

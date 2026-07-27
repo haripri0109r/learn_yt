@@ -1,5 +1,5 @@
 /**
- * FocusTube Popup
+ * LearnYT Popup
  * 
  * Dark-mode, premium UI with:
  * - Logo section
@@ -11,7 +11,7 @@
  * - Session status display
  */
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { SessionState, SessionRecord, UserPrefs } from '../types';
 
 // ─── Icons (inline SVG to avoid import issues in extension context) ──────────
@@ -305,7 +305,7 @@ export default function App() {
 
   // ── Computed ───────────────────────────────────────────────────────────────
 
-  const recentTopics = Array.from(new Set(history.map(h => h.topic))).slice(0, 4);
+  const recentTopics: string[] = Array.from(new Set<string>(history.map(h => h.topic))).slice(0, 4);
   const isSessionActive = session && session.status !== 'inactive';
   const sessionTime =
     session?.status === 'paused'
@@ -320,7 +320,7 @@ export default function App() {
       <div style={S.header}>
         <div style={S.logo}>
           <span style={{ color: '#3ea6ff' }}><IconGraduate /></span>
-          <span style={S.logoText}>FocusTube</span>
+          <span style={S.logoText}>LearnYT</span>
         </div>
         <div style={S.statusDot(!!isSessionActive)} title={isSessionActive ? 'Session active' : 'No active session'} />
       </div>
