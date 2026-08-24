@@ -318,6 +318,36 @@ export function setupWatchPlayerObserver(keywords: string[], topic: string, pref
   }
 }
 
+/**
+ * Aborts any pending video evaluation and disconnects the player DOM observer,
+ * but deliberately does NOT remove the blocker overlay.
+ *
+ * Call this at SPA navigation START (cancelPendingTasks) to stop stale evaluations
+ * from completing after the page has already changed.
+ *
+ * Rationale: removing the blocker at navigation start causes a brief flash of the
+ * blocked entertainment content before the new page's filter runs. The blocker will
+ * be removed by allowPlayer() (if the new page is educational) or by
+ * restoreAllGlobalBlockers() (if the session ends). (Bug 8 fix)
+ */
+export function abortPendingEvaluation(): void {
+  if (playerObserver) {
+    playerObserver.disconnect();
+    playerObserver = null;
+  }
+  if (currentAbortController) {
+    currentAbortController.abort();
+    currentAbortController = null;
+  }
+  clearPreemptivePausing();
+  // NOTE: removePlayerBlocker() intentionally omitted here
+}
+
+/**
+ * Full player cleanup — disconnects observer, aborts evaluation, AND removes
+ * the blocker overlay. Call this at navigation FINISH (inside disconnectObserver)
+ * or when the session ends.
+ */
 export function disconnectPlayerObserver(): void {
   if (playerObserver) {
     playerObserver.disconnect();

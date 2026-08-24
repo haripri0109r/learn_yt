@@ -19,6 +19,7 @@ import {
   markAsProcessed,
   hideElement,
   showElement,
+  releaseSkeleton,
   isShortsShelf,
   isShortsItem,
 } from './utils';
@@ -179,7 +180,7 @@ export function applyHomepageFilter(
         innerVideos.forEach((innerEl) => {
           if (processedElements.has(innerEl)) return;
           const meta = extractMetadata(innerEl);
-          if (meta.isSkeleton) return;
+          if (meta.isSkeleton) { releaseSkeleton(innerEl as HTMLElement); return; }
           if (!meta.title && !meta.channel && !meta.ariaLabel) return;
           markAsProcessed(innerEl);
           foundAny = true;
@@ -198,8 +199,9 @@ export function applyHomepageFilter(
 
       const meta = extractMetadata(el);
 
-      // Don't process loading skeletons — they'll be re-processed when content arrives
-      if (meta.isSkeleton) return;
+      // Don't process loading skeletons — they'll be re-processed when content arrives.
+      // releaseSkeleton() releases them from anti-flicker CSS so they don't freeze invisible.
+      if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
       // If no text at all (non-video element like ads, banners), skip
       if (!meta.title && !meta.channel && !meta.ariaLabel) return;

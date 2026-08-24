@@ -62,6 +62,29 @@ export function showElement(el: HTMLElement, onShow: () => void): void {
   onShow();
 }
 
+/**
+ * Releases a skeleton element from the global anti-flicker CSS without
+ * marking it as processed. (Bug 9 fix — no global CSS change needed)
+ *
+ * Problem: The global CSS hides all `ytd-rich-item-renderer:not([data-learnyt-hidden])`
+ * with opacity:0. Skeleton elements are intentionally skipped by the classifier
+ * (we wait for content to load). But if a skeleton is never given the
+ * `data-learnyt-hidden` attribute, it remains invisible forever under the CSS rule,
+ * even after its content loads.
+ *
+ * Solution: Set `data-learnyt-hidden="false"` to release the element from anti-flicker CSS.
+ * Do NOT call markAsProcessed() — the element stays out of the WeakSet, so it will be
+ * re-classified on the next MutationObserver pass when the content has loaded.
+ */
+export function releaseSkeleton(el: HTMLElement): void {
+  // Only set if not yet classified — do not override a real block/allow decision
+  if (!el.hasAttribute('data-learnyt-hidden')) {
+    el.setAttribute('data-learnyt-hidden', 'false');
+    // Intentionally NO markAsProcessed() call:
+    // element will be re-evaluated once real content replaces the skeleton
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Metadata extraction
 // ---------------------------------------------------------------------------

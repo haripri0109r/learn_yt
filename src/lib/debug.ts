@@ -39,7 +39,12 @@ export type DebugCategory =
   | 'RESTORE'
   | 'WATCH_PLAYER'
   | 'ROUTE_BLOCKER'
-  | 'CHANNEL_BLOCKER';
+  | 'CHANNEL_BLOCKER'
+  // Structured log categories matching [LearnyT][CATEGORY] format
+  | 'ROUTE'
+  | 'DECISION'
+  | 'META'
+  | 'CLASSIFY';
 
 export interface DebugEntry {
   category: DebugCategory;

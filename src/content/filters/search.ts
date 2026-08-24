@@ -15,6 +15,7 @@ import {
   markAsProcessed,
   hideElement,
   showElement,
+  releaseSkeleton,
   isShortsShelf,
 } from './utils';
 
@@ -68,13 +69,13 @@ export function applySearchFilter(
 
     const meta = extractMetadata(el);
 
-    // Skip skeletons — they'll be reprocessed when content loads
-    if (meta.isSkeleton) return;
+    // Skip skeletons — they'll be reprocessed when content loads.
+    // releaseSkeleton() prevents them from freezing invisible under anti-flicker CSS.
+    if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
     // Non-video elements (channels, playlists) — apply same filter
     if (!meta.title && !meta.channel && !meta.ariaLabel) return;
 
-    processedElements.add(el); // wait, let's keep processedElements WeakSet check, but also markAsProcessed here!
     markAsProcessed(el);
 
     const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);

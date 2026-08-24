@@ -14,6 +14,7 @@ import {
   markAsProcessed,
   hideElement,
   showElement,
+  releaseSkeleton,
   isShortsShelf,
 } from './utils';
 
@@ -44,7 +45,7 @@ export function applySidebarFilter(
     }
 
     const meta = extractMetadata(el);
-    if (meta.isSkeleton) return;
+    if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
     if (!meta.title && !meta.channel && !meta.ariaLabel) return;
 

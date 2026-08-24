@@ -7,6 +7,7 @@ import {
   markAsProcessed,
   hideElement,
   showElement,
+  releaseSkeleton,
 } from './utils';
 
 export function applyNotificationsFilter(
@@ -29,7 +30,7 @@ export function applyNotificationsFilter(
       if (processedElements.has(el)) return;
 
       const meta = extractMetadata(el);
-      if (meta.isSkeleton) return;
+      if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
       if (!meta.title && !meta.channel && !meta.ariaLabel) return;
 
