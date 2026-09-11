@@ -78,8 +78,6 @@ function renderLearningHeader(_root: Element, topic: string): void {
         placeholder='Search for &quot;${safeTopic}&quot; tutorials, courses...'
         style="width:100%; box-sizing:border-box; padding:11px 16px 11px 42px; border-radius:22px; border:1.5px solid #3a3a3a; background:#1a1a1a; color:#fff; font-size:14px; outline:none; font-family:Roboto,Arial,sans-serif; transition:border-color 0.2s;"
         autocomplete="off"
-        onfocus="this.style.borderColor='#3ea6ff'"
-        onblur="this.style.borderColor='#3a3a3a'"
       />
     </div>
   `;
@@ -108,6 +106,14 @@ function renderLearningHeader(_root: Element, topic: string): void {
     });
     // Auto-focus the search box so user can immediately type
     setTimeout(() => searchInput.focus(), 200);
+
+    // Visual styling for focus states (replaces inline CSP-violating handlers)
+    searchInput.addEventListener('focus', () => {
+      searchInput.style.borderColor = '#3ea6ff';
+    });
+    searchInput.addEventListener('blur', () => {
+      searchInput.style.borderColor = '#3a3a3a';
+    });
   }
 
   header.querySelector('#ft-header-pause')?.addEventListener('click', () => {

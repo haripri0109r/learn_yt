@@ -115,6 +115,23 @@ export function extractMetadata(el: Element): VideoMetadata {
     if (anchor?.title) title = anchor.title.trim();
   }
 
+  // Aggressive Fallback: if STILL no title (e.g. ytd-movie-renderer or new A/B experiments),
+  // extract all text from yt-formatted-string or just use the raw innerText.
+  if (!title) {
+    const formattedStrings = Array.from(el.querySelectorAll('yt-formatted-string'))
+      .map(node => node.textContent?.trim())
+      .filter(Boolean);
+    if (formattedStrings.length > 0) {
+      title = formattedStrings.join(' ');
+    } else {
+      const rawText = (el as HTMLElement).innerText?.trim();
+      if (rawText) {
+        // Take the first non-empty line as the title
+        title = rawText.split('\n').map(s => s.trim()).filter(Boolean)[0] || rawText;
+      }
+    }
+  }
+
   // --- Channel extraction ---
   let channel = '';
   for (const sel of SelectorConfig.metadata.channel) {

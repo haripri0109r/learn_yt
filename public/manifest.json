@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LearnYT",
   "version": "1.1.0",
-  "description": "Transform YouTube into a dedicated learning platform. Block entertainment, allow only your topic.",
+  "description": "Tune YouTube around your learning topic with local-first focus tools and filtering.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "activeTab", "tabs"],
   "host_permissions": ["*://*.youtube.com/*"],

@@ -1,6 +1,6 @@
 # LearnYT 🚀
 
-Transform YouTube into a distraction-free learning environment.
+Transform YouTube into a focused learning environment.
 
 ## 📖 Overview
 
@@ -71,8 +71,8 @@ LearnYT helps users:
 ### Clone Repository
 
 ```bash
-git clone https://github.com/yourusername/learnyt.git
-cd learnyt
+git clone https://github.com/haripri0109r/learn_yt.git
+cd learn_yt
 ```
 
 ### Install Dependencies
@@ -112,7 +112,7 @@ Add screenshots here:
 
 ## 🔒 Privacy
 
-LearnYT does not collect, transmit, or sell user data.
+LearnYT stores focus data locally and does not transmit or sell user data.
 
 All preferences and settings are stored locally on the user's device using `chrome.storage.local`.
 
