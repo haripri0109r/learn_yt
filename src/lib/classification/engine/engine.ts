@@ -68,7 +68,7 @@ export class ClassificationEngine {
     const moduleResults = enabledModules.map(m => m.evaluate(normalized, context));
 
     // Stage 5: Aggregate
-    const { scores, decision, negativeSignals } = this.aggregate(moduleResults, context.activeProfile);
+    const { scores, decision, negativeSignals } = this.aggregate(moduleResults, context.activeProfile, context);
 
     // Stage 6: Build result
     const confidence = computeConfidence(
@@ -120,6 +120,7 @@ export class ClassificationEngine {
   private aggregate(
     moduleResults: ModuleResult[],
     profile: ScoringProfile,
+    context?: SessionContext,
   ): { scores: ComponentScores; decision: ClassificationDecision; negativeSignals: NegativeSignals } {
     const edu = moduleResults.find(r => r.moduleId === 'edu-scorer')?.score ?? 0;
     const ent = moduleResults.find(r => r.moduleId === 'ent-scorer')?.score ?? 0;
@@ -134,7 +135,54 @@ export class ClassificationEngine {
 
     // Phase 1 formula: net score (each component normalized 0–100)
     // pro signals - con signals
-    const netScore = (edu * 0.40) + (topic * 0.35) + (intent * 0.15) - (ent * 0.40) - (negPenalty * 0.50);
+    let netScore = (edu * 0.40) + (topic * 0.35) + (intent * 0.15) - (ent * 0.40) - (negPenalty * 0.50);
+
+    // Hard Gates & Off-Topic Penalties
+    // General protection (no topic set): block any clear entertainment / clickbait
+    if (!context?.topic || !context.topic.trim()) {
+      if (ent >= 20 || (ent > 0 && edu === 0)) {
+        netScore = -80;
+      } else if (negPenalty >= 20 && edu === 0) {
+        netScore = -70;
+      } else if (edu >= 15) {
+        netScore = 60;
+      }
+    } else {
+      // Core Rule 1: Educational Intent Gate
+      // TOPIC RELEVANCE ALONE MUST NEVER BE SUFFICIENT TO ALLOW A VIDEO.
+      // A video should be ALLOWED only when:
+      // 1. It is relevant to the user's configured learning topic AND
+      // 2. It passes the educational/content-purpose gate.
+      // If educational signals are absent (edu === 0), block immediately.
+      // topicMatch = true + educational = false MUST result in BLOCK.
+      if (edu === 0) {
+        netScore = -80;
+      }
+
+      // Core Rule 2: Entertainment Suppression Gate
+      // BLOCK = entertainment / vlog / comedy / music / celebrity / lifestyle /
+      // gaming entertainment / reaction / prank / unrelated content
+      // even when the title or channel matches the user's topic.
+      else if ((ent >= 35 && ent >= edu) || (ent >= 20 && ent > edu * 0.7)) {
+        netScore = -80;
+      }
+
+      // Gate 3: Off-topic penalty
+      // When a learning topic is active, off-topic content should not pass just on generic educational buzzwords
+      else if (topic < 10 && intent < 15) {
+        if (ent > 0) {
+          netScore = -60;
+        } else {
+          netScore -= 25;
+        }
+      }
+
+      // Gate 4: Amplify entertainment penalty when topic match is weak
+      else if (ent > 15 && topic < 25) {
+        netScore -= (ent * 0.35);
+      }
+    }
+
     const finalScore = clamp(netScore, -100, 100);
 
     let decision: ClassificationDecision;

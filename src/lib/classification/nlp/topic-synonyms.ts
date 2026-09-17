@@ -64,6 +64,7 @@ export const TopicSynonyms: Record<string, string[]> = {
     'programming language', 'syntax', 'debugging', 'refactoring',
     'clean code', 'design pattern', 'solid principles', 'oop',
     'functional programming', 'async', 'concurrency', 'multithreading',
+    'project', 'build', 'app', 'developer',
   ],
 
   // ── Python ──────────────────────────────────────────────────────────────
@@ -179,5 +180,6 @@ export const TopicSynonyms: Record<string, string[]> = {
  */
 export function getTopicSynonyms(topic: string): string[] {
   const key = topic.toLowerCase().trim();
+  if (!key) return [];
   return TopicSynonyms[key] ?? [key];
 }

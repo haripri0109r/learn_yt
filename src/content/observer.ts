@@ -2,21 +2,13 @@
  * LearnYT MutationObserver
  *
  * Watches the YouTube DOM for newly inserted video cards and applies
- * the appropriate filter. Uses a debounced trailing-edge callback with
- * a maxWait cap so it handles both rapid card insertions (initial page
- * load) and slow infinite-scroll additions.
+ * the appropriate filter. Uses debounced callbacks with maxWait cap.
  *
- * Key fixes vs. v1:
- * - Watch page now correctly routes to applySidebarFilter (was applyHomepageFilter)
- * - Debounce has a 2000ms maxWait cap (prevents waiting forever on busy pages)
- * - Uses shared WeakSet from utils.ts — no stale DOM attribute tracking
- * - Observer always falls back to document.body if target element not found
- *
- * Key fixes vs. v2 (Bug 4, 5, 6, 8):
- * - processFilters has a generic fallback for 'other' and unknown routes (Bug 4)
- * - Channel pages that are NOT blocked now have card-level filtering (Bug 5)
- * - videoObserver is cleanly disconnected and re-attached on every setupObserver call (Bug 6)
- * - cancelPendingTasks uses abortPendingEvaluation() — does not remove player blocker (Bug 8)
+ * CRITICAL PERFORMANCE & PLAYBACK RULES:
+ * 1. LearnYT NEVER touches, observes, or interferes with the video player (<video>, #movie_player, etc.).
+ * 2. On watch pages, filtering strictly applies to sidebar recommendation cards (#secondary).
+ * 3. Mutation records originating within the player DOM subtree are ignored immediately.
+ * 4. Video card classification uses videoId-level caching to prevent redundant computation.
  */
 
 import { PageType, UserPrefs } from '../types';
@@ -27,26 +19,28 @@ import { applyShortsFilter, restoreShorts } from './filters/shorts';
 import { applyRouteBlocker, removeRouteBlocker } from './filters/route-blocker';
 import { applyChannelFilter, removeChannelBlocker } from './filters/channel';
 import {
-  applyWatchPlayerFilter,
-  setupWatchPlayerObserver,
   disconnectPlayerObserver,
   abortPendingEvaluation,
   removePlayerBlocker,
+  applyWatchPlayerFilter,
 } from './filters/watch-player';
 import { applyNotificationsFilter } from './filters/notifications';
 import {
   extractMetadata,
+  extractVideoId,
+  videoClassificationCache,
+  getClassificationCacheKey,
   processedElements,
   markAsProcessed,
   hideElement,
   showElement,
   releaseSkeleton,
+  isPlayerElement,
 } from './filters/utils';
 import { shouldHide } from '../lib/should-hide';
 import { debugLogSync } from '../lib/debug';
 
 let currentObserver: MutationObserver | null = null;
-let videoObserver: MutationObserver | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let maxWaitTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -63,8 +57,8 @@ export function setStatsCallbacks(onHide: () => void, onShow: () => void): void 
 // Debounce with maxWait
 // ---------------------------------------------------------------------------
 
-const DEBOUNCE_DELAY = 50;    // ms — wait for DOM to settle after mutations
-const DEBOUNCE_MAX_WAIT = 200; // ms — maximum wait before forcing a filter pass
+const DEBOUNCE_DELAY = 60;     // ms — wait for DOM to settle after mutations
+const DEBOUNCE_MAX_WAIT = 250; // ms — maximum wait before forcing a filter pass
 
 /**
  * Schedules `fn` to run after DEBOUNCE_DELAY ms of inactivity,
@@ -97,14 +91,9 @@ function clearAllTimers(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Generic video card fallback — prevents fail-open on unknown routes (Bug 4)
+// Generic video card fallback — prevents fail-open on unknown routes
 // ---------------------------------------------------------------------------
 
-/**
- * Selectors that cover video cards across all known YouTube page layouts.
- * Used as a last-resort fallback so that unknown/new YouTube routes still
- * have their video cards classified by the existing shouldHide() engine.
- */
 const GENERIC_CARD_SELECTORS = [
   'ytd-video-renderer',
   'ytd-rich-item-renderer',
@@ -113,29 +102,32 @@ const GENERIC_CARD_SELECTORS = [
   'yt-lockup-view-model',
 ].join(',');
 
-/**
- * Generic video card filter for unknown routes.
- *
- * An unknown YouTube route must NEVER mean "disable LearnYT filtering."
- * This function ensures any route with video cards has them classified by
- * the existing shouldHide() classifier, even if there is no specialised
- * filter for the route. (Bug 4 fix)
- */
-function applyGenericVideoCardFilter(keywords: string[], prefs: UserPrefs): void {
+function applyGenericVideoCardFilter(keywords: string[], prefs: UserPrefs, topic = ''): void {
   const strictMode = prefs?.strictMode ?? false;
   const elements = document.querySelectorAll(GENERIC_CARD_SELECTORS);
 
   elements.forEach((el) => {
+    // Explicit player exclusion
+    if (isPlayerElement(el)) return;
     if (processedElements.has(el)) return;
 
     const meta = extractMetadata(el);
 
-    // Release skeletons from anti-flicker CSS without marking them processed
     if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
     if (!meta.title && !meta.channel && !meta.ariaLabel) return;
 
     markAsProcessed(el);
-    const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+
+    const videoId = extractVideoId(el);
+    const cacheKey = videoId ? getClassificationCacheKey(videoId, topic, strictMode) : '';
+    let hide: boolean;
+
+    if (cacheKey && videoClassificationCache.has(cacheKey)) {
+      hide = videoClassificationCache.get(cacheKey)!;
+    } else {
+      hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+      if (cacheKey) videoClassificationCache.set(cacheKey, hide);
+    }
 
     debugLogSync('OBSERVER', {
       route: 'generic-fallback',
@@ -160,6 +152,7 @@ export function setupObserver(
   keywords: string[],
   topic: string,
   prefs: UserPrefs,
+  isSessionActive = true,
 ): void {
   disconnectObserver();
 
@@ -173,66 +166,60 @@ export function setupObserver(
     if (applyChannelFilter(keywords, prefs)) {
       return; // Channel is entertainment — full page blocked, stop here
     }
-    // Channel is educational / neutral — do NOT return early.
-    // Fall through so individual video cards in this channel's feed are
-    // classified by processFilters() and the MutationObserver below. (Bug 5 fix)
   }
 
   // 3. Shorts Blocking
   if (pageType === 'shorts' && prefs.filterShorts) {
     applyShortsFilter(topic, prefs.defaultTopic);
     return;
+  } else {
+    restoreShorts();
   }
 
-  // 4. Watch Player Blocking
+  // 4. Watch Page: remove any stale blocker before evaluating current video
   if (pageType === 'watch') {
-    applyWatchPlayerFilter(keywords, topic, prefs);
-    setupWatchPlayerObserver(keywords, topic, prefs);
-    // Continue to set up the observer — sidebar recommendations need filtering too
+    removePlayerBlocker();
   }
 
   // Initial synchronous filter pass (catches cards already in DOM)
-  processFilters(pageType, keywords, topic, prefs);
+  processFilters(pageType, keywords, topic, prefs, isSessionActive);
 
-  // Observe ytd-page-manager (if present) or document.body as a stable container.
-  // Guarantees we never lose mutations due to element recreation / SPA detachment.
+  // Target the observer:
+  // On watch pages, prioritize observing #secondary (recommendations)
+  // Otherwise observe ytd-page-manager or document.body
   const stableRoot = document.querySelector('ytd-page-manager') || document.body;
 
-  currentObserver = new MutationObserver(() => {
+  currentObserver = new MutationObserver((mutations) => {
+    // Early exit: ignore mutation batches where all mutations are inside the player subtree
+    let hasRelevantMutation = false;
+    for (const m of mutations) {
+      if (!isPlayerElement(m.target)) {
+        hasRelevantMutation = true;
+        break;
+      }
+    }
+    if (!hasRelevantMutation) {
+      return;
+    }
+
     debouncedWithMaxWait(() => {
-      processFilters(pageType, keywords, topic, prefs);
+      processFilters(pageType, keywords, topic, prefs, isSessionActive);
     });
   });
 
   currentObserver.observe(stableRoot, { childList: true, subtree: true });
-
-  // Video Observer — always disconnect and re-attach cleanly. (Bug 6 fix)
-  // Previous code had `if (!videoObserver)` which prevented re-attachment when
-  // the video element was absent on first setup but present later.
-  if (videoObserver) videoObserver.disconnect();
-  videoObserver = new MutationObserver(() => {
-    // If the video src changes, a new video has loaded (e.g., miniplayer autoplay).
-    // Re-evaluate to ensure the new video isn't entertainment content.
-    debouncedWithMaxWait(() => {
-      applyWatchPlayerFilter(keywords, topic, prefs);
-    });
-  });
-  const player = document.querySelector('#movie_player video') || document.querySelector('video');
-  if (player) {
-    videoObserver.observe(player, { attributeFilter: ['src'] });
-  }
 }
 
 // ---------------------------------------------------------------------------
 // Filter routing — routes each PageType to the correct filter function
 // ---------------------------------------------------------------------------
 
-function processFilters(pageType: PageType, keywords: string[], topic: string, prefs: UserPrefs): void {
-  debugLogSync('OBSERVER', { pageType, keywordsCount: keywords.length, keywords, filterHome: prefs.filterHome });
+function processFilters(pageType: PageType, keywords: string[], topic: string, prefs: UserPrefs, isSessionActive = true): void {
+  debugLogSync('OBSERVER', { pageType, keywordsCount: keywords.length, filterHome: prefs.filterHome });
 
   if (pageType === 'home' || pageType === 'subscriptions') {
     if (prefs.filterHome) {
-      applyHomepageFilter(keywords, topic, onHideCallback, onShowCallback, prefs);
+      applyHomepageFilter(keywords, topic, onHideCallback, onShowCallback, prefs, isSessionActive);
     }
   } else if (
     pageType === 'search' ||
@@ -242,25 +229,20 @@ function processFilters(pageType: PageType, keywords: string[], topic: string, p
     pageType === 'explore'
   ) {
     if (prefs.filterSearch) {
-      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs);
+      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs, topic);
     }
   } else if (pageType === 'watch') {
     if (prefs.filterSidebar) {
-      applySidebarFilter(keywords, onHideCallback, onShowCallback, prefs);
+      applySidebarFilter(keywords, onHideCallback, onShowCallback, prefs, topic);
     }
+    applyWatchPlayerFilter(keywords, topic, prefs);
   } else if (pageType === 'channel') {
-    // Allowed channel page — classify individual video cards so mixed/neutral channels
-    // don't silently expose entertainment content. Uses the search filter because
-    // channel grids use the same DOM structure as search results. (Bug 5 fix)
     if (prefs.filterSearch) {
-      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs);
+      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs, topic);
     }
   } else {
-    // 'other' or any future YouTube route — generic fallback scanner. (Bug 4 fix)
-    // This is the fail-safe: unknown routes MUST NOT mean "disable filtering."
-    // Uses the existing shouldHide() classifier so no new classification logic is introduced.
     if (keywords.length > 0) {
-      applyGenericVideoCardFilter(keywords, prefs);
+      applyGenericVideoCardFilter(keywords, prefs, topic);
     }
   }
 
@@ -275,20 +257,12 @@ function processFilters(pageType: PageType, keywords: string[], topic: string, p
 export function disconnectObserver(): void {
   currentObserver?.disconnect();
   currentObserver = null;
-  videoObserver?.disconnect();
-  videoObserver = null;
   clearAllTimers();
 
-  // Full player cleanup (disconnect + abort + remove blocker) at navigation FINISH
   disconnectPlayerObserver();
 }
 
 export function cancelPendingTasks(): void {
-  // Called at SPA navigation START. Only abort the pending evaluation — do NOT
-  // remove the player blocker overlay. Removing the blocker here would flash
-  // entertainment content during the ~200ms window before the new page's filter runs.
-  // The blocker stays until the new page resolves it via allowPlayer() or the
-  // session ends via restoreAllGlobalBlockers(). (Bug 8 fix)
   abortPendingEvaluation();
 }
 
@@ -296,4 +270,5 @@ export function restoreAllGlobalBlockers(): void {
   removeRouteBlocker();
   removeChannelBlocker();
   removePlayerBlocker();
+  restoreShorts();
 }

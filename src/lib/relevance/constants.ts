@@ -284,6 +284,7 @@ export const TOPIC_SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   ],
   'data structures': ['dsa', 'algorithm', 'leetcode', 'binary tree', 'graph'],
   algorithms: ['dsa', 'data structure', 'leetcode', 'complexity', 'sorting'],
+  programming: ['coding', 'code', 'software engineering', 'software development', 'developer', 'project', 'build', 'app'],
 
   // Web Dev
   react: ['reactjs', 'react js', 'react hooks', 'nextjs', 'next.js', 'jsx', 'tsx', 'redux', 'zustand', 'react query', 'vite react', 'frontend'],

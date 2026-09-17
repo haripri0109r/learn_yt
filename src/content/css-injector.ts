@@ -7,6 +7,27 @@ style.textContent = `
   ytd-rich-grid-renderer #contents {
     display: none !important;
   }
+
+  /* Immediately hide Shorts player on /shorts routes */
+  ytd-shorts,
+  ytd-reel-video-renderer {
+    display: none !important;
+  }
+
+  /* Immediately hide Shorts shelves across feeds */
+  ytd-reel-shelf-renderer,
+  grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
+  grid-shelf-view-model:has(ytm-shorts-lockup-view-model-v2),
+  grid-shelf-view-model:has(a[href*="/shorts/"]),
+  ytd-rich-shelf-renderer:has(ytd-reel-item-renderer),
+  ytd-shelf-renderer:has(ytd-reel-item-renderer),
+  ytd-rich-section-renderer:has(ytd-reel-item-renderer),
+  ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model),
+  ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model-v2),
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2 {
+    display: none !important;
+  }
   
   /* Global Anti-Flicker: Hide any video/short that hasn't been processed by LearnYT yet */
   ytd-video-renderer:not([data-learnyt-hidden]),

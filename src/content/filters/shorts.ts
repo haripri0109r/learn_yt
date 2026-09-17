@@ -6,19 +6,26 @@ import { escapeHtml } from '../../lib/escape-html';
  * Blocks the entire Shorts player and shows a redirect overlay.
  */
 export function applyShortsFilter(topic: string, defaultTopic: string): void {
-  if (document.getElementById('learnyt-shorts-blocker')) return;
-
   // Hide the Shorts player
-  const shortsContainer = document.querySelector('ytd-shorts') as HTMLElement | null;
+  const shortsContainer = document.querySelector('ytd-shorts, ytd-reel-video-renderer') as HTMLElement | null;
   if (shortsContainer) {
     shortsContainer.style.setProperty('display', 'none', 'important');
-    
-    // Pause any playing shorts videos
-    const videos = shortsContainer.querySelectorAll('video');
-    videos.forEach(v => {
-      if (!v.paused) v.pause();
-    });
   }
+
+  // Pause any playing shorts videos
+  const pauseShorts = () => {
+    const videos = document.querySelectorAll<HTMLVideoElement>('ytd-shorts video, ytd-reel-video-renderer video, video');
+    videos.forEach(v => {
+      if (window.location.pathname.startsWith('/shorts') && !v.paused) {
+        v.pause();
+      }
+    });
+  };
+  pauseShorts();
+  setTimeout(pauseShorts, 150);
+  setTimeout(pauseShorts, 500);
+
+  if (document.getElementById('learnyt-shorts-blocker')) return;
 
   const blocker = document.createElement('div');
   blocker.id = 'learnyt-shorts-blocker';
@@ -26,21 +33,26 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
     background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 100%);
     display: flex; flex-direction: column;
-    align-items: center; justify-content: center; z-index: 999999;
+    align-items: center; justify-content: center; z-index: 2147483647;
     color: white; font-family: Roboto, Arial, sans-serif;
     gap: 16px;
   `;
 
-  const searchTopic = topic || defaultTopic || 'learning';
-  const searchUrl = `/results?search_query=${encodeURIComponent(searchTopic)}`;
+  const activeTopic = topic?.trim() || defaultTopic?.trim() || '';
+  const searchUrl = activeTopic
+    ? `/results?search_query=${encodeURIComponent(activeTopic)}`
+    : '/';
+  const actionText = activeTopic
+    ? `Back to ${escapeHtml(activeTopic)}`
+    : 'Back to Home';
 
   blocker.innerHTML = `
-    <div style="font-size: 64px; margin-bottom: 8px;">🎓</div>
+    <div style="font-size: 64px; margin-bottom: 8px;">???</div>
     <h2 style="font-size: 28px; margin: 0; font-weight: 700; text-align: center;">
       Shorts are blocked
     </h2>
     <p style="color: #aaa; font-size: 16px; text-align: center; max-width: 400px; margin: 0;">
-      Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.<br/>
+      ${activeTopic ? `Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(activeTopic)}</strong>.<br/>` : ''}
       Shorts are a distraction from your learning session.
     </p>
     <div style="display: flex; gap: 12px; margin-top: 8px;">
@@ -48,12 +60,12 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
         background-color: #3ea6ff; color: #0f0f0f; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;
         transition: opacity 0.2s;
-      ">📚 Back to ${escapeHtml(searchTopic)}</a>
+      ">?? ${actionText}</a>
       <a href="/" style="
         background: transparent; color: #3ea6ff; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;
         border: 1px solid #3ea6ff;
-      ">🏠 Home</a>
+      ">?? Home</a>
     </div>
   `;
 

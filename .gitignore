@@ -39,3 +39,8 @@ metadata.json
 
 # Temp puppeteer scripts
 /temp_puppeteer/
+/audit-screenshots/ 
+audit.cjs
+.test-user-data/
+scratch/
+*.zip

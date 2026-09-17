@@ -31,7 +31,7 @@ export function shouldHide(
   keywords: string[],
   strictMode = false,
 ): boolean {
-  if (!keywords || keywords.length === 0) return false;
+  // Even with empty keywords, run classifier to block entertainment/distractions
 
   const combined = `${title}${channel}${ariaLabel}`.trim();
   if (!combined) {

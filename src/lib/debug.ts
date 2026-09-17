@@ -33,6 +33,7 @@ export type DebugCategory =
   | 'SCORER'
   | 'FILTER'
   | 'FILTER_V2'
+  | 'FEEDBACK'
   | 'OBSERVER'
   | 'SPA'
   | 'KEYWORD'

@@ -32,9 +32,12 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
         hiddenCount: 0,
         shownCount: 0
       };
+
+      // Set global canonical active_session
+      await chrome.storage.local.set({ active_session: session });
       
       // Broadcast to all active YouTube tabs
-      const tabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
+      const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://youtube.com/*"] });
       for (const t of tabs) {
         if (t.id) {
           const sess = { ...session, isMirror: t.id !== targetTabId };
@@ -46,13 +49,24 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_PAUSE') {
+      const now = Date.now();
+      const activeData = await chrome.storage.local.get('active_session');
+      if (activeData.active_session) {
+        const session = activeData.active_session as SessionState;
+        if (session.status === 'active') {
+          session.status = 'paused';
+          session.pauseStartedAt = now;
+          await chrome.storage.local.set({ active_session: session });
+        }
+      }
+
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
         if (key.startsWith('session_')) {
           const session = data[key] as SessionState;
           if (session && session.status === 'active') {
             session.status = 'paused';
-            session.pauseStartedAt = Date.now();
+            session.pauseStartedAt = now;
             await chrome.storage.local.set({ [key]: session });
           }
         }
@@ -61,13 +75,25 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_RESUME') {
+      const now = Date.now();
+      const activeData = await chrome.storage.local.get('active_session');
+      if (activeData.active_session) {
+        const session = activeData.active_session as SessionState;
+        if (session.status === 'paused' && session.pauseStartedAt) {
+          session.status = 'active';
+          session.pausedDuration += now - session.pauseStartedAt;
+          session.pauseStartedAt = undefined;
+          await chrome.storage.local.set({ active_session: session });
+        }
+      }
+
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
         if (key.startsWith('session_')) {
           const session = data[key] as SessionState;
           if (session && session.status === 'paused' && session.pauseStartedAt) {
             session.status = 'active';
-            session.pausedDuration += Date.now() - session.pauseStartedAt;
+            session.pausedDuration += now - session.pauseStartedAt;
             session.pauseStartedAt = undefined;
             await chrome.storage.local.set({ [key]: session });
           }
@@ -77,6 +103,8 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_END') {
+      await chrome.storage.local.remove('active_session');
+
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
         if (key.startsWith('session_')) {
@@ -84,9 +112,22 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
           const tId = parseInt(key.replace('session_', ''), 10);
           if (!isNaN(tId)) {
             await endSession(tId, sess);
+          } else {
+            await chrome.storage.local.remove(key);
           }
         }
       }
+
+      // Also clean up any tabs currently open
+      try {
+        const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://youtube.com/*"] });
+        for (const t of tabs) {
+          if (t.id) {
+            await chrome.storage.local.remove(`session_${t.id}`);
+          }
+        }
+      } catch {}
+
       sendResponse({ ok: true });
     }
     

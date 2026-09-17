@@ -2,6 +2,14 @@ import { TaxonomyCategoryModule } from '../../types';
 const m: TaxonomyCategoryModule = {
   category: 'CLICKBAIT', type: 'ENT', version: '1.0.0',
   subtopics: {
+    viral_experiments: {
+      weight: 60,
+      keywords: [
+        '1000°c','1000 degree','red hot iron ball','red hot metal','vs coca-cola','vs coca cola',
+        'vs sprite','hydraulic press','crushing crunchy','crushing','satisfying experiment',
+        'experiment vs','redstone experiment','shredder vs','will it blend'
+      ],
+    },
     clickbait_phrases: {
       weight: 60,
       keywords: [
@@ -13,7 +21,7 @@ const m: TaxonomyCategoryModule = {
         'urgent','warning','immediately','must see','jaw dropping',
         '100 dollars','1000 dollars','$1 vs $10000','$1 vs $1000000',
         'buying','i spent','i wasted','extreme','worlds biggest','world record attempt',
-        'unbelievable','mindblowing','mind blowing',
+        'unbelievable','mindblowing','mind blowing','scam','scammed','we scammed','crypto scam','it\'s too late','worst year','secret book','dr doom',
       ],
     },
     sensational: {

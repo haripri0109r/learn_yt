@@ -51,6 +51,9 @@ export const SelectorConfig = {
       'ytd-video-renderer',          // Standard video result
       'ytd-shelf-renderer',          // "Related to your search" shelf
       'ytd-reel-shelf-renderer',     // Shorts shelf in search results
+      'grid-shelf-view-model',       // Modern Shorts shelf in search
+      'ytm-shorts-lockup-view-model',// Modern Shorts item
+      'ytm-shorts-lockup-view-model-v2',     // Shorts shelf in search results
       'ytd-channel-renderer',        // Channel result card
       'ytd-movie-renderer',          // Movie/film result
       'ytd-playlist-renderer',       // Playlist result
@@ -61,6 +64,7 @@ export const SelectorConfig = {
     shelves: [
       'ytd-reel-shelf-renderer',
       'ytd-shelf-renderer',
+      'grid-shelf-view-model',
     ],
   },
 
@@ -97,11 +101,11 @@ export const SelectorConfig = {
 
   watch: {
     /**
-     * Root for related/recommended videos on the watch page.
-     * YouTube uses '#secondary' as the outer container and
-     * 'ytd-watch-next-secondary-results-renderer' as the inner list.
+     * Root containers for related/recommended videos on the watch page.
+     * Covers classic sidebar (#secondary), modern related containers (#related, ytd-watch-next-secondary-results-renderer),
+     * and below-player grids (#below, ytd-watch-flexy #below).
      */
-    root: '#secondary',
+    root: '#secondary, #related, ytd-watch-next-secondary-results-renderer, #below, ytd-watch-flexy #below',
     /** Individual recommendation card types */
     items: [
       'ytd-compact-video-renderer',        // Standard compact recommendation
@@ -109,6 +113,10 @@ export const SelectorConfig = {
       'ytd-compact-playlist-renderer',      // Playlist recommendation
       'ytd-compact-movie-renderer',         // Movie recommendation
       'ytd-reel-shelf-renderer',            // Shorts shelf in sidebar
+      'ytd-rich-item-renderer',             // Modern rich item card (below player or redesign)
+      'ytd-rich-section-renderer',          // Modern rich section (Shorts/promoted)
+      'yt-lockup-view-model',               // Modern lockup card
+      'ytd-video-renderer',                 // List-style video
     ],
   },
 

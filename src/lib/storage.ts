@@ -12,7 +12,7 @@ export async function getPrefs(): Promise<UserPrefs> {
   // 'focustube_prefs' is preserved for backward compatibility
   const data = await chrome.storage.local.get('focustube_prefs');
   return (data.focustube_prefs as UserPrefs) || {
-    alwaysOn: false,
+    alwaysOn: true,
     defaultTopic: '',
     defaultKeywords: [],
     careerPath: null,

@@ -9,6 +9,7 @@ import {
   Info,
   Save,
   Shield,
+  SlidersHorizontal,
   Target,
   ToggleLeft,
   ToggleRight,
@@ -101,7 +102,7 @@ function Card({ children, className = '' }: { children: React.ReactNode; classNa
 
 export default function App() {
   const [prefs, setPrefs] = useState<UserPrefs>({
-    alwaysOn: false,
+    alwaysOn: true,
     defaultTopic: '',
     defaultKeywords: [],
     careerPath: null,
@@ -480,6 +481,57 @@ export default function App() {
                 label="Toggle Strict Learning Mode"
                 tone="red"
               />
+            </div>
+          </Card>
+
+          <Card>
+            <SectionHeader
+              icon={<SlidersHorizontal className="h-5 w-5" aria-hidden="true" />}
+              title="Recommendation Feedback"
+            >
+              LearnYT can help YouTube understand which recommendations you don't want. When enabled, LearnYT can suggest or trigger YouTube's native 'Not interested' control for distracting content.
+            </SectionHeader>
+
+            <div className="grid gap-3">
+              {[
+                {
+                  id: 'off',
+                  title: 'Off (Recommended)',
+                  desc: 'LearnYT only filters content locally on your screen. Does not alter your YouTube account recommendations.',
+                },
+                {
+                  id: 'suggest',
+                  title: 'Suggest (Assisted Feedback)',
+                  desc: 'When distracting content is identified, LearnYT shows a subtle action to send YouTube native feedback with your consent.',
+                },
+                {
+                  id: 'auto',
+                  title: 'Auto (Experimental)',
+                  desc: 'Automatically applies YouTube native \'Not interested\' feedback to blocked entertainment cards on the home feed.',
+                },
+              ].map(opt => (
+                <label
+                  key={opt.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                    (prefs.recommendationFeedback ?? 'off') === opt.id
+                      ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500'
+                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="recommendationFeedback"
+                    value={opt.id}
+                    checked={(prefs.recommendationFeedback ?? 'off') === opt.id}
+                    onChange={() => handleChange('recommendationFeedback', opt.id as any)}
+                    className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500"
+                  />
+                  <div>
+                    <p className="font-semibold text-slate-900">{opt.title}</p>
+                    <p className="text-sm leading-5 text-slate-600">{opt.desc}</p>
+                  </div>
+                </label>
+              ))}
             </div>
           </Card>
 

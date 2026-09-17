@@ -184,6 +184,16 @@ export class IntentScorerModule implements ClassificationModule {
   readonly featureFlag = null;
 
   evaluate(meta: NormalizedMetadata, ctx: SessionContext): ModuleResult {
+    if (!ctx.topic || !ctx.topic.trim()) {
+      return {
+        moduleId: this.id,
+        moduleVersion: this.version,
+        score: 0,
+        weight: 1.0,
+        matchedKeywords: [],
+        reasons: ['No active topic for intent scoring'],
+      };
+    }
     const synonyms = getTopicSynonyms(ctx.topic);
     const synonymStems = synonyms.map(s => stemmer.stem(s.toLowerCase()));
     const videoStems = meta.tokens; // already stemmed by normalizer

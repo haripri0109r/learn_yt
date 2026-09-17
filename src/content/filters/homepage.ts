@@ -12,6 +12,7 @@
 import { SelectorConfig } from '../../config/selectors.config';
 import { UserPrefs } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
+import { triggerNativeNotInterested, injectSuggestAction } from '../recommendations/native-feedback';
 import { escapeHtml } from '../../lib/escape-html';
 import {
   extractMetadata,
@@ -22,6 +23,9 @@ import {
   releaseSkeleton,
   isShortsShelf,
   isShortsItem,
+  extractVideoId,
+  videoClassificationCache,
+  getClassificationCacheKey,
 } from './utils';
 
 export function removeLearningHeader(): void {
@@ -32,14 +36,20 @@ export function removeLearningHeader(): void {
   if (existingFallback) existingFallback.remove();
 }
 
-function renderLearningHeader(_root: Element, topic: string): void {
-  // Already mounted — don't remount if the search input is there (prevents focus disruption)
-  if (document.getElementById('ft-learning-header')) {
-    return;
+function renderLearningHeader(_root: Element, topic: string, isSessionActive = true): void {
+  const existing = document.getElementById('ft-learning-header');
+  if (existing) {
+    if (existing.dataset.sessionActive !== String(isSessionActive) || existing.dataset.topic !== topic) {
+      existing.remove(); // Re-render when mode or topic transitions
+    } else {
+      return;
+    }
   }
 
   const header = document.createElement('div');
   header.id = 'ft-learning-header';
+  header.dataset.sessionActive = String(isSessionActive);
+  header.dataset.topic = topic;
   // Use position:sticky so it stays at the very top of the scrollable content area
   // YouTube's own header is ~56px tall. We sit just below it.
   header.style.cssText = `
@@ -63,14 +73,11 @@ function renderLearningHeader(_root: Element, topic: string): void {
       <div style="display:flex; align-items:center; gap:12px;">
         <span style="font-size:20px;">🎓</span>
         <div>
-          <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#3ea6ff; letter-spacing:1.5px; line-height:1;">Focus Session</div>
+          ${isSessionActive ? '<div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#3ea6ff; letter-spacing:1.5px; line-height:1;">Focus Session</div>' : '<div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#22c55e; letter-spacing:1.5px; line-height:1;">Always-On Protection</div>'}
           <div style="font-size:16px; font-weight:700; color:#fff; margin-top:2px;">${safeTopic}</div>
         </div>
       </div>
-      <div style="display:flex; gap:8px; flex-shrink:0;">
-        <button id="ft-header-pause" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid #444; background:#272727; color:#fff; transition:background 0.2s;">⏸ Pause</button>
-        <button id="ft-header-end" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:none; background:#cc0000; color:#fff; transition:background 0.2s;">✕ End Session</button>
-      </div>
+      ${isSessionActive ? '<div style="display:flex; gap:8px; flex-shrink:0;">' + '<button id="ft-header-pause" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid #444; background:#272727; color:#fff; transition:background 0.2s;">⏸ Pause</button>' + '<button id="ft-header-end" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:none; background:#cc0000; color:#fff; transition:background 0.2s;">✕ End Session</button>' + '</div>' : '<div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">' + '<span style="padding:6px 14px; border-radius:16px; font-size:12px; font-weight:700; background:#142918; color:#4ade80; border:1px solid #166534; display:inline-flex; align-items:center; gap:6px;">🛡️ Active</span>' + '</div>'}
     </div>
     <div style="position:relative; max-width:700px; width:100%;">
       <span style="position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:15px; color:#888; pointer-events:none; z-index:1;">🔍</span>
@@ -131,6 +138,7 @@ export function applyHomepageFilter(
   onHide: () => void,
   onShow: () => void,
   prefs?: UserPrefs,
+  isSessionActive = true,
 ): void {
   const strictMode = prefs?.strictMode ?? false;
   const filterShorts = prefs?.filterShorts ?? true;
@@ -160,7 +168,7 @@ export function applyHomepageFilter(
   for (const root of roots) {
     // 1. Render the Learning Header at the top of the homepage grid
     if (root.tagName.toLowerCase() === 'ytd-rich-grid-renderer' && topic) {
-      renderLearningHeader(root, topic);
+      renderLearningHeader(root, topic, isSessionActive);
     }
 
     const elements = root.querySelectorAll(selectors);
@@ -190,7 +198,15 @@ export function applyHomepageFilter(
           if (!meta.title && !meta.channel && !meta.ariaLabel) return;
           markAsProcessed(innerEl);
           foundAny = true;
-          const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+          const videoId = extractVideoId(innerEl);
+          const cacheKey = videoId ? getClassificationCacheKey(videoId, topic || '', strictMode) : '';
+          let hide: boolean;
+          if (cacheKey && videoClassificationCache.has(cacheKey)) {
+            hide = videoClassificationCache.get(cacheKey)!;
+          } else {
+            hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+            if (cacheKey) videoClassificationCache.set(cacheKey, hide);
+          }
           if (hide) {
             hideElement(innerEl as HTMLElement, onHide);
             // Also visually collapse the section wrapper
@@ -216,7 +232,15 @@ export function applyHomepageFilter(
       markAsProcessed(el);
 
       foundAny = true;
-      const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+      const videoId = extractVideoId(el);
+      const cacheKey = videoId ? getClassificationCacheKey(videoId, topic || '', strictMode) : '';
+      let hide: boolean;
+      if (cacheKey && videoClassificationCache.has(cacheKey)) {
+        hide = videoClassificationCache.get(cacheKey)!;
+      } else {
+        hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+        if (cacheKey) videoClassificationCache.set(cacheKey, hide);
+      }
 
       if (hide) {
         hideElement(el as HTMLElement, onHide);
@@ -231,7 +255,6 @@ export function applyHomepageFilter(
     checkHomepageFallback(roots[0], topic);
   }
 }
-
 
 function checkHomepageFallback(root: Element, topic: string): void {
   // Exclude the learning header and the fallback itself from the queries
@@ -267,7 +290,7 @@ function checkHomepageFallback(root: Element, topic: string): void {
         <div style="font-size: 36px; margin-bottom: 12px;">🎯</div>
         <h3 style="color: #fff; margin-bottom: 8px;">All recommendations filtered</h3>
         <p style="margin: 0; color: #888; font-size: 14px;">
-          Use the search bar in the Focus header above to search for &ldquo;${escapeHtml(topic)}&rdquo; videos.
+          ${topic ? `Use the search bar in the Focus header above to search for &ldquo;${escapeHtml(topic)}&rdquo; videos.` : 'Search for educational topics using the search bar above.'}
         </p>
       `;
       

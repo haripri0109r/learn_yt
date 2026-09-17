@@ -253,8 +253,13 @@ export default function App() {
       const id = tabs[0].id!;
       setTabId(id);
 
-      chrome.storage.local.get([`session_${id}`, 'focustube_prefs', 'focustube_history'], (res) => {
-        if (res[`session_${id}`]) setSession(res[`session_${id}`] as SessionState);
+      chrome.storage.local.get([`session_${id}`, 'active_session', 'focustube_prefs', 'focustube_history'], (res) => {
+        const currentSess = (res[`session_${id}`] || res.active_session) as SessionState | undefined;
+        if (currentSess && (currentSess.status === 'active' || currentSess.status === 'paused')) {
+          setSession(currentSess);
+        } else {
+          setSession(null);
+        }
         if (res.focustube_prefs) setPrefs(res.focustube_prefs as UserPrefs);
         if (res.focustube_history) setHistory(res.focustube_history as SessionRecord[]);
       });
@@ -262,7 +267,11 @@ export default function App() {
 
     const listener = (changes: { [key: string]: chrome.storage.StorageChange }) => {
       if (tabId && changes[`session_${tabId}`]) {
-        setSession((changes[`session_${tabId}`].newValue as SessionState) || null);
+        const s = changes[`session_${tabId}`].newValue as SessionState | undefined;
+        setSession((s && (s.status === 'active' || s.status === 'paused')) ? s : null);
+      } else if (changes.active_session) {
+        const s = changes.active_session.newValue as SessionState | undefined;
+        setSession((s && (s.status === 'active' || s.status === 'paused')) ? s : null);
       }
       if (changes.focustube_prefs) {
         setPrefs(changes.focustube_prefs.newValue as UserPrefs);
@@ -295,6 +304,25 @@ export default function App() {
   const handleResume = () => tabId && chrome.runtime.sendMessage({ type: 'SESSION_RESUME', tabId });
   const handleEnd = () => tabId && chrome.runtime.sendMessage({ type: 'SESSION_END', tabId });
 
+  const toggleAlwaysOn = async () => {
+    const current = prefs || {
+      alwaysOn: true,
+      defaultTopic: '',
+      defaultKeywords: [],
+      careerPath: null,
+      filterHome: true,
+      filterSearch: true,
+      filterSidebar: true,
+      filterShorts: true,
+    };
+    const updated: UserPrefs = {
+      ...current,
+      alwaysOn: !current.alwaysOn,
+    };
+    await chrome.storage.local.set({ focustube_prefs: updated });
+    setPrefs(updated);
+  };
+
   const openDashboard = () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
   };
@@ -307,6 +335,7 @@ export default function App() {
 
   const recentTopics: string[] = Array.from(new Set<string>(history.map(h => h.topic))).slice(0, 4);
   const isSessionActive = session && session.status !== 'inactive';
+  const isProtectionActive = isSessionActive || !!prefs?.alwaysOn;
   const sessionTime =
     session?.status === 'paused'
       ? formatTime(session.pauseStartedAt! - session.startTime - session.pausedDuration)
@@ -322,7 +351,83 @@ export default function App() {
           <span style={{ color: '#3ea6ff' }}><IconGraduate /></span>
           <span style={S.logoText}>LearnYT</span>
         </div>
-        <div style={S.statusDot(!!isSessionActive)} title={isSessionActive ? 'Session active' : 'No active session'} />
+        <div style={S.statusDot(!!isProtectionActive)} title={isSessionActive ? 'Focus session active' : prefs?.alwaysOn ? 'Always-On protection active' : 'No active protection'} />
+      </div>
+
+      {/* ── Always-On Protection Card ────────────────────────────────────── */}
+      <div
+        id="learnyt-alwayson-card"
+        style={{
+          background: prefs?.alwaysOn
+            ? 'linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(17, 24, 39, 0.8) 100%)'
+            : 'linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(17, 24, 39, 0.6) 100%)',
+          border: `1px solid ${prefs?.alwaysOn ? 'rgba(34, 197, 94, 0.35)' : '#2d3748'}`,
+          borderRadius: 14,
+          padding: '12px 14px',
+          marginBottom: 16,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          transition: 'all 0.2s ease',
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+            <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Always-On Protection</span>
+            {prefs?.alwaysOn && (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  background: '#166534',
+                  color: '#4ade80',
+                  padding: '1px 6px',
+                  borderRadius: 8,
+                }}
+              >
+                ON
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 11, color: prefs?.alwaysOn ? '#86efac' : '#94a3b8', lineHeight: 1.3 }}>
+            {prefs?.alwaysOn
+              ? 'Protect YouTube automatically — Shorts & distractions blocked'
+              : 'Automatically filter distractions whenever you visit YouTube'}
+          </div>
+        </div>
+        <button
+          id="learnyt-alwayson-toggle"
+          type="button"
+          role="switch"
+          aria-checked={!!prefs?.alwaysOn}
+          onClick={toggleAlwaysOn}
+          style={{
+            background: prefs?.alwaysOn ? '#22c55e' : '#334155',
+            border: 'none',
+            borderRadius: 20,
+            width: 44,
+            height: 24,
+            padding: 2,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: prefs?.alwaysOn ? 'flex-end' : 'flex-start',
+            transition: 'background-color 0.2s ease',
+            flexShrink: 0,
+          }}
+        >
+          <div
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: '50%',
+              background: '#fff',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
+              transition: 'transform 0.2s ease',
+            }}
+          />
+        </button>
       </div>
 
       {/* ── Active Session View ────────────────────────────────────────────── */}
@@ -353,15 +458,15 @@ export default function App() {
 
           <div style={S.btnRow}>
             {session!.status === 'active' ? (
-              <button onClick={handlePause} style={S.actionBtn('#f59e0b', '#1f1504')}>
+              <button id="ft-pause-btn" onClick={handlePause} style={S.actionBtn('#f59e0b', '#1f1504')}>
                 <IconPause /> Pause
               </button>
             ) : (
-              <button onClick={handleResume} style={S.actionBtn('#22c55e', '#0d1f12')}>
+              <button id="ft-resume-btn" onClick={handleResume} style={S.actionBtn('#22c55e', '#0d1f12')}>
                 <IconPlay /> Resume
               </button>
             )}
-            <button onClick={handleEnd} style={S.actionBtn('#ef4444', '#1f0d0d')}>
+            <button id="ft-end-btn" onClick={handleEnd} style={S.actionBtn('#ef4444', '#1f0d0d')}>
               <IconStop /> End
             </button>
           </div>
@@ -381,7 +486,8 @@ export default function App() {
       ) : (
         /* ── Idle View ────────────────────────────────────────────────────── */
         <>
-          <div style={S.label}>What do you want to learn?</div>
+          <div style={S.label}>Learning Session</div>
+          <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 10 }}>Start a temporary focused session for a specific topic:</div>
           <input
             type="text"
             id="ft-topic-input"
