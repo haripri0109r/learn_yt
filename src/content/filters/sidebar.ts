@@ -16,6 +16,8 @@ import {
   showElement,
   releaseSkeleton,
   isShortsShelf,
+  isPlayerNode,
+  isPlaylistPanelNode,
 } from './utils';
 
 export function applySidebarFilter(
@@ -35,6 +37,25 @@ export function applySidebarFilter(
   const elements = root.querySelectorAll(selectors);
 
   elements.forEach((el) => {
+    if (isPlayerNode(el)) return;
+    if (isPlaylistPanelNode(el)) {
+      if (processedElements.has(el)) return;
+      const meta = extractMetadata(el);
+      if (!meta.title && !meta.channel && !meta.ariaLabel) {
+        if (!el.hasAttribute('data-learnyt-hidden')) {
+          el.setAttribute('data-learnyt-hidden', 'false');
+        }
+        return;
+      }
+      markAsProcessed(el);
+      const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
+      if (hide) {
+        hideElement(el as HTMLElement, onHide);
+      } else {
+        showElement(el as HTMLElement, onShow);
+      }
+      return;
+    }
     if (processedElements.has(el)) return;
 
     // Hide Shorts shelves in the sidebar
@@ -51,7 +72,7 @@ export function applySidebarFilter(
 
     markAsProcessed(el);
 
-    const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
+    const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
 
     if (hide) {
       hideElement(el as HTMLElement, onHide);

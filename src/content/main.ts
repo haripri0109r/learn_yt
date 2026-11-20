@@ -6,6 +6,7 @@ import { restoreShorts } from './filters/shorts';
 import { setupObserver, disconnectObserver, setStatsCallbacks, restoreAllGlobalBlockers, cancelPendingTasks } from './observer';
 import { mountOverlay, unmountOverlay } from './overlay';
 import { removeLearningHeader } from './filters/homepage';
+import { normalizePrefs } from '../lib/storage';
 
 let currentTabId: number | null = null;
 let currentPrefs: UserPrefs | null = null;
@@ -24,27 +25,11 @@ async function init() {
   currentTabId = result.tabId;
 
   const prefsData = await chrome.storage.local.get('focustube_prefs');
-  const p = prefsData.focustube_prefs as UserPrefs | undefined;
-  if (p) {
-    p.defaultKeywords = p.defaultKeywords ?? [];
-    currentPrefs = p;
-  } else {
-    currentPrefs = {
-      alwaysOn: false,
-      defaultTopic: '',
-      defaultKeywords: [],
-      careerPath: null,
-      filterHome: true,
-      filterSearch: true,
-      filterSidebar: true,
-      filterShorts: true,
-      strictMode: false,
-    };
-  }
+  currentPrefs = normalizePrefs(prefsData.focustube_prefs as UserPrefs | undefined);
 
   const sessionKey = `session_${currentTabId}`;
-  const sessionData = await chrome.storage.local.get(sessionKey);
-  currentSession = (sessionData[sessionKey] as SessionState) || {
+  const sessionData = await chrome.storage.local.get([sessionKey, 'active_session']);
+  currentSession = (sessionData[sessionKey] as SessionState) || (sessionData['active_session'] as SessionState) || {
     status: 'inactive',
     topic: '',
     keywords: [],
@@ -59,23 +44,25 @@ async function init() {
     if (area !== 'local') return;
 
     if (changes.focustube_prefs) {
-      const p = changes.focustube_prefs.newValue as UserPrefs;
-      if (p) p.defaultKeywords = p.defaultKeywords ?? [];
-      currentPrefs = p;
+      currentPrefs = normalizePrefs(changes.focustube_prefs.newValue as UserPrefs | undefined);
       onFilterStateChange();
     }
 
-    if (changes[`session_${currentTabId}`]) {
-      currentSession = (changes[`session_${currentTabId}`].newValue as SessionState) || {
-        status: 'inactive',
-        topic: '',
-        keywords: [],
-        startTime: 0,
-        pausedDuration: 0,
-        hiddenCount: 0,
-        shownCount: 0,
-      };
-      onFilterStateChange();
+    if (changes[`session_${currentTabId}`] || changes.active_session) {
+      const sessionKey = `session_${currentTabId}`;
+      chrome.storage.local.get([sessionKey, 'active_session'], (sessionData) => {
+        const sess = (sessionData[sessionKey] as SessionState) || (sessionData['active_session'] as SessionState);
+        currentSession = sess || {
+          status: 'inactive',
+          topic: '',
+          keywords: [],
+          startTime: 0,
+          pausedDuration: 0,
+          hiddenCount: 0,
+          shownCount: 0,
+        };
+        onFilterStateChange();
+      });
     }
   });
 
@@ -132,12 +119,7 @@ function flushStats(): void {
 function isFilterActive(): boolean {
   if (currentSession?.status === 'active') return true;
   if (currentSession?.status === 'paused') return false;
-  if (
-    currentPrefs?.alwaysOn &&
-    ((currentPrefs.defaultKeywords ?? []).length > 0 || currentPrefs.careerPath)
-  ) {
-    return true;
-  }
+  if (currentPrefs?.alwaysOn) return true;
   return false;
 }
 
@@ -151,11 +133,9 @@ async function onFilterStateChange(): Promise<void> {
     injectGlobalBlockerCss();
 
     if (currentPrefs) {
-      const topic =
-        currentSession?.status === 'active'
-          ? currentSession.topic
-          : currentPrefs.defaultTopic;
-      setupObserver(pageType, getKeywords(), topic, currentPrefs);
+      const isSession = currentSession?.status === 'active';
+      const topic = isSession ? currentSession.topic : (currentPrefs.defaultTopic || '');
+      setupObserver(pageType, getKeywords(), topic, currentPrefs, isSession);
     }
   } else {
     disconnectObserver();
@@ -190,8 +170,6 @@ function injectGlobalBlockerCss(): void {
   const style = document.createElement('style');
   style.id = 'learnyt-global-css';
   style.textContent = `
-    /* Hide end-screen video recommendations */
-    .ytp-endscreen-content { display: none !important; }
     /* Hide the miniplayer if it tries to pop up */
     ytd-miniplayer { display: none !important; }
     
@@ -208,6 +186,11 @@ function injectGlobalBlockerCss(): void {
       overflow: visible !important;
     }
 
+    /* Hidden element enforcement: guarantee elements marked hidden are never displayed */
+    [data-learnyt-hidden="true"] {
+      display: none !important;
+    }
+
     /* Global Anti-Flicker: Hide any video/short that hasn't been processed by LearnYT yet */
     ytd-video-renderer:not([data-learnyt-hidden]),
     ytd-grid-video-renderer:not([data-learnyt-hidden]),
@@ -215,9 +198,21 @@ function injectGlobalBlockerCss(): void {
     ytd-compact-video-renderer:not([data-learnyt-hidden]),
     ytd-reel-item-renderer:not([data-learnyt-hidden]),
     yt-lockup-view-model:not([data-learnyt-hidden]),
-    ytd-channel-renderer:not([data-learnyt-hidden]) {
+    ytd-channel-renderer:not([data-learnyt-hidden]),
+    ytd-post-renderer:not([data-learnyt-hidden]) {
       opacity: 0 !important;
       pointer-events: none !important;
+    }
+
+    /* Playlist panel items represent the playback queue — ensure always visible & interactive */
+    #playlist yt-lockup-view-model,
+    #playlist ytd-compact-video-renderer,
+    #playlist ytd-playlist-panel-video-renderer,
+    ytd-playlist-panel-renderer yt-lockup-view-model,
+    ytd-playlist-panel-renderer ytd-compact-video-renderer,
+    ytd-playlist-panel-renderer ytd-playlist-panel-video-renderer {
+      opacity: 1 !important;
+      pointer-events: auto !important;
     }
   `;
   document.documentElement.appendChild(style);
@@ -237,7 +232,7 @@ function getKeywords(): string[] {
     return Array.from(new Set([...currentSession.keywords, ...careerKeywords]));
   }
   if (currentPrefs?.alwaysOn) {
-    return Array.from(new Set([...(currentPrefs.defaultKeywords ?? []), ...careerKeywords]));
+    return currentPrefs.defaultKeywords ?? [];
   }
   return [];
 }

@@ -47,6 +47,20 @@ export class EduScorerModule implements ClassificationModule {
       matchedCategories.add(hit.category);
     }
 
+    // Structural educational patterns (sequential tutorial numbering, course structure, instructional phrasing)
+    const rawText = `${meta.title} ${meta.normalizedText}`;
+    if (/(?:#\s*\d+|\blecture\s*\d+\b|\blesson\s*\d+\b|\bchapter\s*\d+\b)/i.test(rawText)) {
+      rawScore += 35;
+      matchedKeywords.push('structural:series-numbering');
+      matchedCategories.add('GENERAL_EDUCATION');
+    }
+
+    if (/\b(?:what is|how to|why does|how do|introduction to|step by step|for beginners|from scratch|crash course|full course|cheat sheet)\b/i.test(rawText)) {
+      rawScore += 40;
+      matchedKeywords.push('structural:instructional-phrasing');
+      matchedCategories.add('GENERAL_EDUCATION');
+    }
+
     const score = normalize(rawScore, EDU_SATURATION);
 
     return {
@@ -253,10 +267,14 @@ export class NegativeDetectorModule implements ClassificationModule {
     const clickbaitHits = CLICKBAIT_PATTERNS.filter(p => lowerTitle.includes(p));
 
     let penalty = 0;
-    penalty += Math.min(meta.capsRatio * 40, 15);         // caps: up to 15pts
-    penalty += Math.min(meta.exclCount * 3, 10);          // exclamation: up to 10pts
-    penalty += Math.min(clickbaitHits.length * 5, 15);    // clickbait: up to 15pts
-    penalty = Math.min(penalty, 40);                       // hard cap at 40
+    if (meta.capsRatio > 0.45) {
+      penalty += Math.min((meta.capsRatio - 0.40) * 50, 15); // caps: only when heavily all-caps
+    }
+    if (meta.exclCount > 1) {
+      penalty += Math.min((meta.exclCount - 1) * 4, 10);      // exclamation: only when 2 or more
+    }
+    penalty += Math.min(clickbaitHits.length * 5, 15);        // clickbait: up to 15pts
+    penalty = Math.min(penalty, 40);                           // hard cap at 40
 
     const signals: NegativeSignals = {
       capsRatio: meta.capsRatio,

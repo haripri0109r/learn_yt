@@ -1,23 +1,49 @@
 import { SelectorConfig } from '../../config/selectors.config';
 import { escapeHtml } from '../../lib/escape-html';
+import { shouldHide } from '../../lib/should-hide';
 
 /**
  * Applies Shorts filtering when the user is on the /shorts/* route.
- * Blocks the entire Shorts player and shows a redirect overlay.
+ * Allows educational Shorts and blocks entertainment Shorts.
  */
-export function applyShortsFilter(topic: string, defaultTopic: string): void {
+export function applyShortsFilter(
+  topic: string,
+  defaultTopic: string,
+  keywords: string[] = [],
+  strictMode = false,
+): void {
+  // Extract Shorts title and channel
+  let title = '';
+  let channel = '';
+
+  const activeReel = document.querySelector('ytd-reel-video-renderer[is-active]');
+  if (activeReel) {
+    const titleEl = activeReel.querySelector('#overlay #title, h2.ytd-reel-player-header-renderer, #title');
+    title = titleEl?.textContent?.trim() || '';
+    const channelEl = activeReel.querySelector('#channel-name a, ytd-channel-name a, #channel-name');
+    channel = channelEl?.textContent?.trim() || '';
+  }
+
+  if (!title && document.title) {
+    const raw = document.title.replace(/\s*-\s*YouTube$/, '').trim();
+    if (raw && raw !== 'YouTube') title = raw;
+  }
+
+  if (title) {
+    const hide = shouldHide(title, channel, title, keywords, strictMode);
+    if (!hide) {
+      // Educational Short! Allow it!
+      restoreShorts();
+      return;
+    }
+  }
+
   if (document.getElementById('learnyt-shorts-blocker')) return;
 
   // Hide the Shorts player
   const shortsContainer = document.querySelector('ytd-shorts') as HTMLElement | null;
   if (shortsContainer) {
     shortsContainer.style.setProperty('display', 'none', 'important');
-    
-    // Pause any playing shorts videos
-    const videos = shortsContainer.querySelectorAll('video');
-    videos.forEach(v => {
-      if (!v.paused) v.pause();
-    });
   }
 
   const blocker = document.createElement('div');
@@ -31,24 +57,28 @@ export function applyShortsFilter(topic: string, defaultTopic: string): void {
     gap: 16px;
   `;
 
-  const searchTopic = topic || defaultTopic || 'learning';
-  const searchUrl = `/results?search_query=${encodeURIComponent(searchTopic)}`;
+  const searchTopic = (topic || defaultTopic || '').trim();
+  const searchUrl = searchTopic ? `/results?search_query=${encodeURIComponent(searchTopic)}` : '/';
 
   blocker.innerHTML = `
     <div style="font-size: 64px; margin-bottom: 8px;">🎓</div>
-    <h2 style="font-size: 28px; margin: 0; font-weight: 700; text-align: center;">
-      Shorts are blocked
+    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #ef4444; margin-bottom: 4px;">
+      Entertainment Short Blocked
+    </div>
+    <h2 style="font-size: 24px; margin: 0; font-weight: 700; text-align: center;">
+      ${title ? escapeHtml(title) : 'Shorts are blocked'}
     </h2>
-    <p style="color: #aaa; font-size: 16px; text-align: center; max-width: 400px; margin: 0;">
-      Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.<br/>
-      Shorts are a distraction from your learning session.
+    <p style="color: #aaa; font-size: 15px; text-align: center; max-width: 420px; margin: 0;">
+      ${searchTopic ? `Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.<br/>` : ''}
+      Entertainment Shorts are blocked during your focus session.
     </p>
     <div style="display: flex; gap: 12px; margin-top: 8px;">
+      ${searchTopic ? `
       <a href="${escapeHtml(searchUrl)}" style="
         background-color: #3ea6ff; color: #0f0f0f; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;
         transition: opacity 0.2s;
-      ">📚 Back to ${escapeHtml(searchTopic)}</a>
+      ">📚 Back to ${escapeHtml(searchTopic)}</a>` : ''}
       <a href="/" style="
         background: transparent; color: #3ea6ff; padding: 12px 24px;
         border-radius: 20px; text-decoration: none; font-weight: bold; font-size: 15px;

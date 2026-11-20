@@ -138,11 +138,60 @@ export class ClassificationEngine {
     const finalScore = clamp(netScore, -100, 100);
 
     let decision: ClassificationDecision;
-    if (finalScore >= profile.allowThreshold) {
+
+    const entKeywords = moduleResults
+      .filter(r => r.moduleId === 'ent-scorer')
+      .flatMap(r => r.matchedKeywords ?? []);
+
+    const hasStrongEntertainmentGenre = entKeywords.some(k => [
+      'comedy', 'funny', 'funniest', 'comedian', 'roast', 'standup', 'stand up comedy', 'skit', 'parody', 'spoof', 'memes compilation',
+      'reaction', 'reactions', 'reaction video', 'reaction videos', 'reacting to',
+      'prank', 'pranks', 'gone wrong',
+      'drama', 'beef', 'exposed', 'gossip',
+      'challenge', 'challenges', '24 hours', '24 hours in', '24 hours inside', 'hotel room', '$1 vs', 'cheap vs expensive',
+      'vlog', 'vlogs',
+      'official trailer', 'trailer', 'teaser',
+      'gameplay', 'playthrough',
+      'official music video', 'music video',
+      'world cup', 'match highlights', 'last over', 'thrilling finish',
+    ].includes(k));
+
+    // Rule 1: Confidently entertainment -> BLOCK
+    // Explicit entertainment genres (comedy, reactions, pranks, drama, challenges, vlogs, trailers, gameplay, music videos, sports highlights)
+    // must ALWAYS be blocked, even if a topic keyword appears in the title (e.g. React comedy, MrBeast challenge, React drama).
+    // Genuine entertainment signals exceeding educational signals must also be blocked unless the user topic is specifically that subject with strong instructional education.
+    if (
+      (hasStrongEntertainmentGenre && ent >= 30 && ent >= edu * 0.8) ||
+      (ent >= 30 && ent >= edu && !(topic >= 30 && edu >= 35)) ||
+      (ent >= 50 && edu < 35)
+    ) {
+      decision = 'BLOCK';
+    }
+    // Rule 2: Strict Mode check for off-topic content
+    // In strict mode, educational content that is completely off-topic must be blocked.
+    else if (profile.id === 'strict' && topic < 20 && intent < 20) {
+      decision = 'BLOCK';
+    }
+    // Rule 3: Confidently educational -> ALWAYS ALLOW
+    // Educational content must NEVER be blocked as entertainment, regardless of active session topic.
+    else if (
+      (edu >= 25 && ent < 25) ||
+      (edu >= 35 && edu >= ent * 1.2) ||
+      (edu >= 15 && ent === 0 && negPenalty < 10)
+    ) {
       decision = 'ALLOW';
-    } else if (finalScore <= profile.blockThreshold) {
+    }
+    // Rule 4: Clear on-topic or search intent match with minimal entertainment -> ALLOW
+    else if ((topic >= 30 || intent >= 30) && ent < 30) {
+      decision = 'ALLOW';
+    }
+    // Rule 5: Profile threshold evaluation
+    else if (finalScore >= profile.allowThreshold) {
+      decision = 'ALLOW';
+    } else if (finalScore <= profile.blockThreshold && ent > edu) {
       decision = 'BLOCK';
     } else {
+      // Rule 6: Ambiguous or insufficient metadata -> UNCERTAIN (never aggressively blocked)
       decision = 'UNCERTAIN';
     }
 

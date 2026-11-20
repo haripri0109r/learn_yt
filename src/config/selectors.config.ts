@@ -49,18 +49,19 @@ export const SelectorConfig = {
     /** All card types that can appear in search results */
     items: [
       'ytd-video-renderer',          // Standard video result
-      'ytd-shelf-renderer',          // "Related to your search" shelf
-      'ytd-reel-shelf-renderer',     // Shorts shelf in search results
+      'ytd-grid-video-renderer',     // Video inside shelves or grid view
+      'ytd-compact-video-renderer',  // Compact video card
       'ytd-channel-renderer',        // Channel result card
       'ytd-movie-renderer',          // Movie/film result
       'ytd-playlist-renderer',       // Playlist result
       'ytd-radio-renderer',          // Mix/radio result
       'yt-lockup-view-model',        // New card format (YouTube experiments)
+      'ytd-post-renderer',           // Community post card
     ],
-    /** Shelf types that should be wholesale hidden */
+    /** Shelf types that should be wholesale hidden (Shorts shelves) */
     shelves: [
       'ytd-reel-shelf-renderer',
-      'ytd-shelf-renderer',
+      'grid-shelf-view-model',
     ],
   },
 
@@ -82,9 +83,10 @@ export const SelectorConfig = {
   },
 
   playlist: {
-    root: 'ytd-playlist-video-list-renderer #contents',
+    root: 'ytd-browse[page-subtype="playlist"], ytd-playlist-video-list-renderer, yt-section-list-renderer #contents, ytd-section-list-renderer #contents',
     items: [
       'ytd-playlist-video-renderer',
+      'yt-lockup-view-model',
     ],
   },
 
@@ -105,6 +107,7 @@ export const SelectorConfig = {
     /** Individual recommendation card types */
     items: [
       'ytd-compact-video-renderer',        // Standard compact recommendation
+      'yt-lockup-view-model',              // Modern lockup recommendation card
       'ytd-compact-radio-renderer',         // Auto-play mix card
       'ytd-compact-playlist-renderer',      // Playlist recommendation
       'ytd-compact-movie-renderer',         // Movie recommendation
@@ -138,6 +141,10 @@ export const SelectorConfig = {
       '#channel-title',                                    // Channel search results
       '#title',                                            // Playlist search results
       '.yt-lockup-metadata-view-model-wiz__title',         // New lockup card
+      '#home-content-text',                                // Post content text
+      '#content-text',                                     // Post content text
+      '#post-text',                                        // Post text variant
+      '.yt-post-text',                                     // Post text class
       'h3 a',                                              // Generic heading link
       'a[title]',                                          // Anchor with title attr
     ],
@@ -150,6 +157,9 @@ export const SelectorConfig = {
       'yt-formatted-string.ytd-channel-name',
       '.yt-lockup-metadata-view-model-wiz__subtitle a',    // New lockup subtitle
       '.yt-lockup-metadata-view-model-wiz__subtitle',
+      '#author-text',                                      // Post author link/name
+      '#author',                                           // Post author
+      'a.yt-user-name',                                    // Post user link
     ],
     thumbnailLink: [
       'a#thumbnail',

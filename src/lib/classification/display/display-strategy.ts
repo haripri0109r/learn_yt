@@ -14,8 +14,7 @@ export class DisplayStrategy {
   resolve(result: ClassificationResult, flags: FeatureFlags): DisplayTier {
     if (!flags.enableDisplayTiers) {
       // Phase 1: simple binary
-      return result.decision === 'BLOCK' ? 'HIDDEN' :
-             result.decision === 'UNCERTAIN' ? 'HIDDEN' : 'NORMAL';
+      return result.decision === 'BLOCK' ? 'HIDDEN' : 'NORMAL';
     }
 
     // Phase 2+: Learning Priority tiers

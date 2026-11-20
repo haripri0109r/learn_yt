@@ -1,362 +1,310 @@
-import { UserPrefs, VideoDecisionCache } from '../../types';
+/**
+ * Watch Page Active Video Blocker & Recommendation Isolation Filter
+ *
+ * Requirements:
+ * 1. If currently opened video is classified as entertainment -> BLOCK the active video.
+ * 2. Educational / topic-relevant video -> ALLOW to play completely natively.
+ * 3. NO repeated video.pause() every 100ms or video.play() loops.
+ * 4. NO currentTime, playbackRate, video.src, or video.load() manipulation.
+ * 5. NO player mutation observers.
+ * 6. NO broad wildcard CSS (#movie_player *).
+ * 7. Cleanly unmount blocker on navigation to educational video.
+ * 8. Cache classification decisions per videoId so repeated evaluations do not occur.
+ */
+
+import { UserPrefs } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
-import { debugLogSync } from '../../lib/debug';
 import { escapeHtml } from '../../lib/escape-html';
 
-let playerObserver: MutationObserver | null = null;
-let currentAbortController: AbortController | null = null;
-let preemptiveInterval: ReturnType<typeof setInterval> | null = null;
-
-// Cache scoped to the session (cleared on navigate/session end if topic changes, 
-// but for simplicity we keep an in-memory map and clear it if strictMode or topic changes).
-const decisionCache = new Map<string, VideoDecisionCache>();
-let currentCacheKey = ''; // e.g., 'DSA:strict=false'
-
-export function applyWatchPlayerFilter(keywords: string[], topic: string, prefs?: UserPrefs): void {
-  const strictMode = prefs?.strictMode ?? false;
-  const newCacheKey = `${topic}:strict=${strictMode}`;
-  
-  // Invalidate cache if session parameters changed
-  if (currentCacheKey !== newCacheKey) {
-    decisionCache.clear();
-    currentCacheKey = newCacheKey;
-  }
-
-  // Cancel any ongoing metadata extraction from a previous navigation
-  if (currentAbortController) {
-    currentAbortController.abort();
-  }
-  currentAbortController = new AbortController();
-  const signal = currentAbortController.signal;
-
-  // 1. Immediately pause any playing video (preemptive strike)
-  preemptivelyPauseAllVideos();
-
-  // 2. Start asynchronous evaluation with timeout
-  evaluateCurrentVideo(keywords, topic, strictMode, signal).catch(err => {
-    if (err.name === 'AbortError') {
-      debugLogSync('WATCH_PLAYER', 'Evaluation aborted due to navigation');
-      return;
-    }
-    debugLogSync('WATCH_PLAYER', { error: 'Evaluation failed', details: err });
-    // Default to BLOCKED if it fails unexpectedly
-    blockPlayer(topic);
-  });
+interface WatchDecision {
+  videoId: string;
+  decision: 'ALLOW' | 'BLOCK';
+  title: string;
+  channel: string;
 }
 
-/**
- * Preemptively finds and pauses all playing videos globally.
- * Starts a short-lived interval to fight autoplay until a decision is reached.
- */
-function preemptivelyPauseAllVideos() {
-  if (preemptiveInterval) clearInterval(preemptiveInterval);
+const decisionCache = new Map<string, WatchDecision>();
+let activeBlockedVideoId: string | null = null;
+let boundVideo: HTMLVideoElement | null = null;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const pauseNow = () => {
-    document.querySelectorAll('video').forEach(v => {
-      if (!v.paused) v.pause();
-    });
-  };
-
-  pauseNow();
-  preemptiveInterval = setInterval(pauseNow, 100);
-}
-
-function clearPreemptivePausing() {
-  if (preemptiveInterval) {
-    clearInterval(preemptiveInterval);
-    preemptiveInterval = null;
+function onVideoPlay(e: Event) {
+  const currentVideoId = getUrlVideoId();
+  if (currentVideoId && activeBlockedVideoId === currentVideoId) {
+    (e.target as HTMLVideoElement).pause();
   }
-}
-
-/**
- * Extracts metadata and decides whether to block or allow.
- */
-async function evaluateCurrentVideo(keywords: string[], topic: string, strictMode: boolean, signal: AbortSignal): Promise<void> {
-  const videoId = getUrlVideoId();
-
-  if (videoId && decisionCache.has(videoId)) {
-    const cached = decisionCache.get(videoId)!;
-    debugLogSync('WATCH_PLAYER', { cacheHit: true, videoId, decision: cached.decision });
-    
-    if (signal.aborted) return;
-    
-    if (cached.decision === 'hide') {
-      blockPlayer(topic);
-    } else {
-      allowPlayer();
-    }
-    return;
-  }
-
-  // Try to extract rich metadata with a strict 2-second timeout
-  const metadata = await extractWatchMetadataWithTimeout(2000, signal);
-  
-  if (signal.aborted) return;
-
-  if (!metadata) {
-    debugLogSync('WATCH_PLAYER', 'Metadata extraction timed out. Defaulting to BLOCKED.');
-    blockPlayer(topic);
-    return;
-  }
-
-  const hide = shouldHide(metadata.title, metadata.channel, metadata.description, keywords, strictMode);
-
-  // Cache the decision if we have a valid videoId
-  if (metadata.videoId) {
-    decisionCache.set(metadata.videoId, {
-      videoId: metadata.videoId,
-      score: 0, // Not explicitly returning score from shouldHide right now, but decision is enough
-      decision: hide ? 'hide' : 'show',
-      timestamp: Date.now()
-    });
-  }
-
-  if (hide) {
-    debugLogSync('WATCH_PLAYER', { decision: 'block', metadata });
-    blockPlayer(topic);
-  } else {
-    debugLogSync('WATCH_PLAYER', { decision: 'allow', metadata });
-    allowPlayer();
-  }
-}
-
-/**
- * Wait for rich DOM metadata.
- */
-async function extractWatchMetadataWithTimeout(timeoutMs: number, signal: AbortSignal) {
-  return new Promise<{ title: string; channel: string; description: string; videoId: string } | null>((resolve) => {
-    let timeoutId: ReturnType<typeof setTimeout>;
-    let intervalId: ReturnType<typeof setInterval>;
-
-    const cleanup = () => {
-      clearTimeout(timeoutId);
-      clearInterval(intervalId);
-      signal.removeEventListener('abort', onAbort);
-    };
-
-    const onAbort = () => {
-      cleanup();
-      resolve(null);
-    };
-
-    signal.addEventListener('abort', onAbort);
-
-    timeoutId = setTimeout(() => {
-      cleanup();
-      resolve(null); // Timeout -> resolve null
-    }, timeoutMs);
-
-    intervalId = setInterval(() => {
-      const videoId = getUrlVideoId();
-      const titleEl = document.querySelector('h1.ytd-watch-metadata, h1.title');
-      const channelEl = document.querySelector('ytd-video-owner-renderer .ytd-channel-name, #owner-name a');
-      const descEl = document.querySelector('#description-inner');
-
-      const title = titleEl?.textContent?.trim();
-      
-      // We need at least a title to evaluate
-      if (title) {
-        cleanup();
-        resolve({
-          title,
-          channel: channelEl?.textContent?.trim() || '',
-          description: descEl?.textContent?.trim() || '',
-          videoId
-        });
-      }
-    }, 100);
-  });
 }
 
 function getUrlVideoId(): string {
-  const urlParams = new URLSearchParams(window.location.search);
-  return urlParams.get('v') || '';
-}
-
-/**
- * Applies the UI blocker and enforces video pausing
- */
-function blockPlayer(topic: string): void {
-  // Clear the preemptive interval since we are now permanently enforcing block
-  clearPreemptivePausing();
-  
-  const video = document.querySelector('video') as HTMLVideoElement | null;
-  if (video) {
-    video.pause();
-    video.addEventListener('play', forcePause);
-    
-    // We add a slow interval just in case YouTube breaks the event listener
-    if (!preemptiveInterval) {
-      preemptiveInterval = setInterval(() => {
-        if (!video.paused) video.pause();
-      }, 500);
-    }
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get('v') || '';
+  } catch {
+    return '';
   }
-
-  // 2. Hide comments and related videos
-  const comments = document.querySelector('#comments');
-  if (comments) (comments as HTMLElement).style.setProperty('display', 'none', 'important');
-  
-  const related = document.querySelector('#secondary');
-  if (related) (related as HTMLElement).style.setProperty('display', 'none', 'important');
-
-  // 3. Blur the player container
-  const playerContainer = document.querySelector('#player-container-inner, #ytd-player');
-  if (playerContainer) {
-    (playerContainer as HTMLElement).style.setProperty('filter', 'blur(20px) grayscale(50%)', 'important');
-    (playerContainer as HTMLElement).style.setProperty('pointer-events', 'none', 'important');
-  }
-
-  // 4. Inject Overlay
-  if (!document.getElementById('learnyt-player-blocker')) {
-    const parent = document.querySelector('#player-container-outer, #primary-inner') || document.body;
-    
-    const blocker = document.createElement('div');
-    blocker.id = 'learnyt-player-blocker';
-    blocker.style.cssText = `
-      position: absolute; top: 0; left: 0; width: 100%; height: 100%; min-height: 400px;
-      background: rgba(15, 15, 15, 0.85); backdrop-filter: blur(10px);
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center; z-index: 999999;
-      color: white; font-family: Roboto, Arial, sans-serif;
-      gap: 16px; text-align: center; border-radius: 12px;
-    `;
-
-    blocker.innerHTML = `
-      <div style="font-size: 64px; margin-bottom: 8px;">🚫</div>
-      <h2 style="font-size: 28px; margin: 0; font-weight: 700;">
-        Video Blocked
-      </h2>
-      <p style="color: #aaa; font-size: 16px; max-width: 400px; margin: 0;">
-        This video is not related to your learning session.<br/>
-        Current Focus: <strong style="color: #3ea6ff;">${escapeHtml(topic || 'Learning')}</strong>
-      </p>
-      <div style="display: flex; gap: 12px; margin-top: 12px;">
-        <button id="ft-player-home" style="
-          background-color: #3ea6ff; color: #0f0f0f; border: none; padding: 10px 20px;
-          border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer;
-        ">Go to Home</button>
-        <button id="ft-player-back" style="
-          background-color: transparent; color: #e2e8f0; border: 1px solid #475569; padding: 10px 20px;
-          border-radius: 20px; font-weight: bold; font-size: 14px; cursor: pointer;
-        ">Resume Learning</button>
-      </div>
-    `;
-
-    if (parent !== document.body) {
-      (parent as HTMLElement).style.position = 'relative';
-    }
-    parent.appendChild(blocker);
-
-    blocker.querySelector('#ft-player-home')?.addEventListener('click', () => {
-      window.location.href = '/';
-    });
-    blocker.querySelector('#ft-player-back')?.addEventListener('click', () => {
-      window.history.back();
-    });
-  }
-}
-
-/**
- * Re-enables playback and removes blockers if the video is educational
- */
-function allowPlayer(): void {
-  clearPreemptivePausing();
-  removePlayerBlocker();
-
-  // If we preemptively paused an educational video, we can safely play it now
-  const video = document.querySelector('video') as HTMLVideoElement | null;
-  if (video && video.paused && !video.ended) {
-    // Only play if it has source and isn't at the end
-    if (video.readyState >= 2) {
-      video.play().catch(() => {});
-    }
-  }
-}
-
-function forcePause(e: Event) {
-  (e.target as HTMLVideoElement).pause();
 }
 
 export function removePlayerBlocker(): void {
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+  activeBlockedVideoId = null;
+
   const blocker = document.getElementById('learnyt-player-blocker');
-  if (blocker) blocker.remove();
+  if (blocker) {
+    blocker.remove();
+  }
 
-  clearPreemptivePausing();
+  if (boundVideo) {
+    boundVideo.removeEventListener('play', onVideoPlay);
+    boundVideo = null;
+  }
+}
 
+export function applyWatchPlayerFilter(
+  keywords: string[],
+  topic: string,
+  prefs?: UserPrefs,
+): void {
+  const videoId = getUrlVideoId();
+  if (!videoId) {
+    removePlayerBlocker();
+    return;
+  }
+
+  // Check cache first
+  const cached = decisionCache.get(videoId);
+  if (cached) {
+    if (cached.decision === 'BLOCK') {
+      enforceBlock(videoId, cached.title, cached.channel, topic);
+    } else {
+      removePlayerBlocker();
+    }
+    return;
+  }
+
+  // If not cached, extract metadata and evaluate
+  evaluateActiveVideo(videoId, keywords, topic, prefs, 0);
+}
+
+function extractMetadataFromDOM(): { title: string; channel: string; description: string } {
+  // 1. Try DOM elements on watch page
+  const titleEl = document.querySelector(
+    'h1.ytd-watch-metadata yt-formatted-string, #title h1 yt-formatted-string, h1.ytd-watch-metadata, #title h1, h1.title'
+  );
+  let title = titleEl?.textContent?.trim() || '';
+
+  // 2. Try document.title (format: "Title - YouTube")
+  if (!title && document.title) {
+    const raw = document.title.replace(/\s*-\s*YouTube$/, '').trim();
+    if (raw && raw !== 'YouTube') {
+      title = raw;
+    }
+  }
+
+  // 3. Try meta tags
+  if (!title) {
+    const metaTitle = document.querySelector('meta[name="title"], meta[property="og:title"]');
+    title = metaTitle?.getAttribute('content')?.trim() || '';
+  }
+
+  // Channel extraction
+  const channelEl = document.querySelector(
+    'ytd-watch-metadata #channel-name a, ytd-video-owner-renderer #channel-name a, #owner #channel-name a, #owner-name a, #channel-name'
+  );
+  let channel = channelEl?.textContent?.trim() || '';
+  if (!channel) {
+    const metaAuthor = document.querySelector('link[itemprop="name"]');
+    channel = metaAuthor?.getAttribute('content')?.trim() || '';
+  }
+
+  // Description extraction
+  const descEl = document.querySelector(
+    '#description yt-formatted-string, ytd-text-inline-expander#description-inline-expander, #description-inline-expander, ytd-watch-metadata #description'
+  );
+  let description = descEl?.textContent?.trim() || '';
+  if (!description) {
+    const metaDesc = document.querySelector('meta[name="description"], meta[property="og:description"]');
+    description = metaDesc?.getAttribute('content')?.trim() || '';
+  }
+
+  return { title, channel, description };
+}
+
+function evaluateActiveVideo(
+  videoId: string,
+  keywords: string[],
+  topic: string,
+  prefs?: UserPrefs,
+  attempt = 0,
+): void {
+  // Guard against stale navigation
+  if (getUrlVideoId() !== videoId) return;
+
+  const { title, channel, description } = extractMetadataFromDOM();
+
+  // If title is not yet in DOM, retry a few times (max 15 attempts = 1500ms)
+  if (!title) {
+    if (attempt < 15) {
+      pollTimer = setTimeout(() => {
+        evaluateActiveVideo(videoId, keywords, topic, prefs, attempt + 1);
+      }, 100);
+    }
+    return;
+  }
+
+  const strictMode = prefs?.strictMode ?? false;
+  const hide = shouldHide(title, channel, title, keywords, strictMode, description);
+  const decision = hide ? 'BLOCK' : 'ALLOW';
+
+  // Cache decision
+  decisionCache.set(videoId, { videoId, decision, title, channel });
+
+  if (hide) {
+    enforceBlock(videoId, title, channel, topic);
+  } else {
+    removePlayerBlocker();
+  }
+}
+
+function enforceBlock(
+  videoId: string,
+  title: string,
+  _channel: string,
+  topic: string,
+): void {
+  activeBlockedVideoId = videoId;
+
+  // 1. Pause video ONCE
   const video = document.querySelector('video') as HTMLVideoElement | null;
   if (video) {
-    video.removeEventListener('play', forcePause);
+    if (!video.paused) {
+      video.pause();
+    }
+    if (boundVideo !== video) {
+      if (boundVideo) boundVideo.removeEventListener('play', onVideoPlay);
+      boundVideo = video;
+      video.addEventListener('play', onVideoPlay);
+    }
+  } else {
+    // If video element not ready yet, catch it once it attaches
+    const onVideoAttach = () => {
+      const v = document.querySelector('video');
+      if (v && activeBlockedVideoId === videoId) {
+        if (!v.paused) v.pause();
+        if (boundVideo !== v) {
+          if (boundVideo) boundVideo.removeEventListener('play', onVideoPlay);
+          boundVideo = v;
+          v.addEventListener('play', onVideoPlay);
+        }
+      }
+    };
+    setTimeout(onVideoAttach, 150);
+    setTimeout(onVideoAttach, 400);
   }
 
-  const comments = document.querySelector('#comments');
-  if (comments) (comments as HTMLElement).style.removeProperty('display');
-  
-  const related = document.querySelector('#secondary');
-  if (related) (related as HTMLElement).style.removeProperty('display');
+  // 2. Mount player blocker overlay if not already present
+  let blocker = document.getElementById('learnyt-player-blocker');
+  if (blocker) {
+    return; // Already mounted and blocking
+  }
 
-  const playerContainer = document.querySelector('#player-container-inner, #ytd-player');
-  if (playerContainer) {
-    (playerContainer as HTMLElement).style.removeProperty('filter');
-    (playerContainer as HTMLElement).style.removeProperty('pointer-events');
+  blocker = document.createElement('div');
+  blocker.id = 'learnyt-player-blocker';
+  blocker.style.cssText = `
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 360px;
+    background: linear-gradient(135deg, rgba(15, 15, 15, 0.98) 0%, rgba(26, 26, 46, 0.98) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 2147483647;
+    color: #fff;
+    font-family: Roboto, Arial, sans-serif;
+    text-align: center;
+    padding: 24px;
+    box-sizing: border-box;
+    backdrop-filter: blur(8px);
+  `;
+
+  // Mount inside #movie_player, #player-container-outer, or fallback to body
+  const container =
+    document.querySelector('#movie_player') ||
+    document.querySelector('#player-container-outer, #player-container-inner, #player') ||
+    document.body;
+  if (container !== document.body) {
+    const computedPos = window.getComputedStyle(container).position;
+    if (computedPos === 'static') {
+      (container as HTMLElement).style.position = 'relative';
+    }
+  }
+  container.appendChild(blocker);
+
+  const safeTitle = escapeHtml(title || 'Entertainment Video');
+  const safeTopic = escapeHtml(topic || 'your focus topic');
+  const searchUrl = topic ? `/results?search_query=${encodeURIComponent(topic)}` : '/';
+  const hasPlaylist = window.location.search.includes('list=');
+
+  blocker.innerHTML = `
+    <div style="font-size: 52px; margin-bottom: 8px;">🎓</div>
+    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #ef4444; margin-bottom: 6px;">
+      Entertainment Video Blocked
+    </div>
+    <h2 style="font-size: 20px; font-weight: 700; margin: 0 0 8px 0; max-width: 650px; line-height: 1.3;">
+      ${safeTitle}
+    </h2>
+    <p style="color: #aaa; font-size: 14px; max-width: 500px; margin: 0 0 20px 0; line-height: 1.4;">
+      This video was classified as entertainment. Stay focused on <strong style="color: #3ea6ff;">${safeTopic}</strong>.
+    </p>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+      <a href="/" style="
+        background: #3ea6ff; color: #0f0f0f; padding: 10px 20px; border-radius: 20px;
+        text-decoration: none; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+      ">🏠 Home</a>
+      <a href="${escapeHtml(searchUrl)}" style="
+        background: transparent; color: #3ea6ff; border: 1px solid #3ea6ff; padding: 10px 20px; border-radius: 20px;
+        text-decoration: none; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+      ">🔍 Search ${safeTopic}</a>
+      ${hasPlaylist ? `
+      <button id="ft-player-next" style="
+        background: #272727; color: #fff; border: 1px solid #444; padding: 10px 20px; border-radius: 20px;
+        cursor: pointer; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+      ">⏭ Next in Playlist</button>` : ''}
+    </div>
+  `;
+
+  if (hasPlaylist) {
+    blocker.querySelector('#ft-player-next')?.addEventListener('click', () => {
+      const nextBtn = document.querySelector('.ytp-next-button') as HTMLElement | null;
+      if (nextBtn) {
+        nextBtn.click();
+      }
+    });
   }
 }
 
-export function setupWatchPlayerObserver(keywords: string[], topic: string, prefs: UserPrefs): void {
-  if (playerObserver) {
-    playerObserver.disconnect();
-  }
-
-  // On title/metadata DOM change, trigger a re-evaluation
-  playerObserver = new MutationObserver(() => {
-    applyWatchPlayerFilter(keywords, topic, prefs);
-  });
-
-  const target = document.querySelector('ytd-watch-metadata, #primary-inner');
-  if (target) {
-    playerObserver.observe(target, { childList: true, subtree: true, characterData: true });
-  }
+export function setupWatchPlayerObserver(
+  _keywords: string[],
+  _topic: string,
+  _prefs?: UserPrefs
+): void {
+  // Single-pass evaluation on navigation; no mutation observers needed on player
 }
 
-/**
- * Aborts any pending video evaluation and disconnects the player DOM observer,
- * but deliberately does NOT remove the blocker overlay.
- *
- * Call this at SPA navigation START (cancelPendingTasks) to stop stale evaluations
- * from completing after the page has already changed.
- *
- * Rationale: removing the blocker at navigation start causes a brief flash of the
- * blocked entertainment content before the new page's filter runs. The blocker will
- * be removed by allowPlayer() (if the new page is educational) or by
- * restoreAllGlobalBlockers() (if the session ends). (Bug 8 fix)
- */
 export function abortPendingEvaluation(): void {
-  if (playerObserver) {
-    playerObserver.disconnect();
-    playerObserver = null;
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
   }
-  if (currentAbortController) {
-    currentAbortController.abort();
-    currentAbortController = null;
-  }
-  clearPreemptivePausing();
-  // NOTE: removePlayerBlocker() intentionally omitted here
 }
 
-/**
- * Full player cleanup — disconnects observer, aborts evaluation, AND removes
- * the blocker overlay. Call this at navigation FINISH (inside disconnectObserver)
- * or when the session ends.
- */
 export function disconnectPlayerObserver(): void {
-  if (playerObserver) {
-    playerObserver.disconnect();
-    playerObserver = null;
-  }
-  if (currentAbortController) {
-    currentAbortController.abort();
-    currentAbortController = null;
-  }
+  abortPendingEvaluation();
   removePlayerBlocker();
-  clearPreemptivePausing();
 }

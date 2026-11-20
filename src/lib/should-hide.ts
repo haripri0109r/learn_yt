@@ -22,6 +22,7 @@ const extractor = new ChromeMetadataExtractor();
  * @param ariaLabel   - aria-label attribute (contains title + channel)
  * @param keywords    - Active topic keywords from the current session
  * @param strictMode  - If true, uses the "strict" scoring profile
+ * @param description - Optional video description or snippet
  * @returns true = hide the video, false = show the video
  */
 export function shouldHide(
@@ -30,19 +31,19 @@ export function shouldHide(
   ariaLabel: string,
   keywords: string[],
   strictMode = false,
+  description?: string,
 ): boolean {
-  if (!keywords || keywords.length === 0) return false;
-
-  const combined = `${title}${channel}${ariaLabel}`.trim();
+  const combined = `${title}${channel}${ariaLabel}${description ?? ''}`.trim();
   if (!combined) {
     debugLogSync('FILTER', { decision: 'hide', reason: 'empty-metadata' });
     return true;
   }
 
-  const topic = keywords[0] ?? '';
+  const kws = keywords ?? [];
+  const topic = kws[0] ?? '';
   const context = buildContext({
     topic,
-    keywords,
+    keywords: kws,
     profileId: strictMode ? 'strict' : 'balanced',
   });
 
@@ -51,6 +52,7 @@ export function shouldHide(
     title,
     channel,
     accessibilityLabel: ariaLabel,
+    description: description || undefined,
   };
 
   const result = classify(rawMeta, context);
@@ -69,5 +71,5 @@ export function shouldHide(
     categories: result.detectedCategories.slice(0, 3).join(', '),
   });
 
-  return result.decision === 'BLOCK' || result.decision === 'UNCERTAIN';
+  return result.decision === 'BLOCK';
 }

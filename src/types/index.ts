@@ -73,6 +73,7 @@ export interface VideoMetadata {
   title: string;
   channel: string;
   ariaLabel: string;
+  description?: string;
   /** True if the element is a loading skeleton (not yet rendered) */
   isSkeleton: boolean;
   /** True if already marked as processed by a previous filter pass */

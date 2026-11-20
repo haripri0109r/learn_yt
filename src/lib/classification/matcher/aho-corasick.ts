@@ -117,7 +117,12 @@ export class AhoCorasick {
         // Word boundary validation on the right (only if last char is alphanumeric)
         if (entry.keyword.length > 0 && /\w/.test(entry.keyword[entry.keyword.length - 1])) {
           if (end < text.length && /\w/.test(text[end])) {
-            continue; // Skip: not a word boundary on the right
+            const isPluralS = !entry.keyword.endsWith('s') &&
+                              text[end].toLowerCase() === 's' &&
+                              (end + 1 >= text.length || !/\w/.test(text[end + 1]));
+            if (!isPluralS) {
+              continue; // Skip: not a word boundary on the right
+            }
           }
         }
 

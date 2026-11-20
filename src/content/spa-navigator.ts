@@ -23,12 +23,22 @@ import { debugLogSync } from '../lib/debug';
  */
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let watchFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 let lastUrl = window.location.href;
 
 /** Idempotency guard — event listeners must only be installed once (Bug 3) */
 let isSetupDone = false;
 
 const DEBOUNCE_MS = 200;
+
+function isWatchUrl(urlStr: string): boolean {
+  try {
+    const url = new URL(urlStr, window.location.origin);
+    return url.pathname === '/watch';
+  } catch {
+    return false;
+  }
+}
 
 export function setupSpaNavigator(
   onNavigateStart: () => void,
@@ -52,9 +62,11 @@ export function setupSpaNavigator(
     onNavigateStart();
   });
 
-  // Navigation Finish (Debounced) — shared handler for all signals
-  const handleNavigation = (source: string) => {
-    const currentUrl = window.location.href;
+  const triggerNavigation = (source: string, currentUrl: string) => {
+    if (watchFallbackTimer) {
+      clearTimeout(watchFallbackTimer);
+      watchFallbackTimer = null;
+    }
 
     // Deduplicate: only trigger if URL actually changed
     if (currentUrl === lastUrl) return;
@@ -68,6 +80,34 @@ export function setupSpaNavigator(
       debugLogSync('SPA', { pageType, pathname: window.location.pathname });
       onNavigateFinish(pageType);
     }, DEBOUNCE_MS);
+  };
+
+  // Navigation Finish (Debounced) — shared handler for all signals
+  const handleNavigation = (source: string) => {
+    const currentUrl = window.location.href;
+    const isWatchToWatch = isWatchUrl(lastUrl) && isWatchUrl(currentUrl);
+
+    // On watch-to-watch navigations (including playlist video transitions),
+    // YouTube's native yt-navigate-finish is the authoritative completion signal.
+    // Transient pushState/replaceState and early page-data updates occur while the player
+    // is mid-transition. We must not prematurely tear down or reinitialize the observer.
+    if (isWatchToWatch) {
+      if (source === 'yt-navigate-finish') {
+        triggerNavigation(source, currentUrl);
+      } else if (source === 'learnyt-pushstate' || source === 'yt-page-data-updated' || source === 'popstate') {
+        // Schedule a safety fallback in case YouTube does not emit yt-navigate-finish
+        if (!watchFallbackTimer && currentUrl !== lastUrl) {
+          watchFallbackTimer = setTimeout(() => {
+            watchFallbackTimer = null;
+            triggerNavigation(`${source}-fallback`, window.location.href);
+          }, 2500);
+        }
+      }
+      return;
+    }
+
+    // For all other routes, trigger normally
+    triggerNavigation(source, currentUrl);
   };
 
   // Primary: YouTube's own navigation event

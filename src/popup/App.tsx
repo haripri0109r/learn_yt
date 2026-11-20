@@ -13,6 +13,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { SessionState, SessionRecord, UserPrefs } from '../types';
+import { normalizePrefs } from '../lib/storage';
 
 // ─── Icons (inline SVG to avoid import issues in extension context) ──────────
 
@@ -248,21 +249,42 @@ export default function App() {
   // ── Load data ──────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (!tabs.length) return;
-      const id = tabs[0].id!;
+    const initData = (id: number) => {
       setTabId(id);
-
-      chrome.storage.local.get([`session_${id}`, 'focustube_prefs', 'focustube_history'], (res) => {
-        if (res[`session_${id}`]) setSession(res[`session_${id}`] as SessionState);
+      chrome.storage.local.get([`session_${id}`, 'active_session', 'focustube_prefs', 'focustube_history'], (res) => {
+        const sess = (res[`session_${id}`] as SessionState) || (res.active_session as SessionState) || null;
+        if (sess) setSession(sess);
         if (res.focustube_prefs) setPrefs(res.focustube_prefs as UserPrefs);
         if (res.focustube_history) setHistory(res.focustube_history as SessionRecord[]);
       });
+    };
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const current = tabs[0];
+      if (current && current.id && current.url && !current.url.startsWith('chrome-extension://')) {
+        initData(current.id);
+      } else {
+        chrome.tabs.query({ url: "*://*.youtube.com/*" }, (ytTabs) => {
+          if (ytTabs.length && ytTabs[0].id) {
+            initData(ytTabs[0].id);
+          } else {
+            chrome.tabs.query({}, (allTabs) => {
+              const ytTab = allTabs.find(t => t.url && t.url.includes('youtube.com'));
+              const nonExt = allTabs.find(t => t.id && (!t.url || !t.url.startsWith('chrome-extension://')));
+              const id = ytTab?.id || nonExt?.id || allTabs[0]?.id || 1;
+              initData(id);
+            });
+          }
+        });
+      }
     });
 
     const listener = (changes: { [key: string]: chrome.storage.StorageChange }) => {
-      if (tabId && changes[`session_${tabId}`]) {
-        setSession((changes[`session_${tabId}`].newValue as SessionState) || null);
+      if ((tabId && changes[`session_${tabId}`]) || changes.active_session) {
+        chrome.storage.local.get([tabId ? `session_${tabId}` : '', 'active_session'], (res) => {
+          const sess = (tabId ? (res[`session_${tabId}`] as SessionState) : null) || (res.active_session as SessionState) || null;
+          setSession(sess);
+        });
       }
       if (changes.focustube_prefs) {
         setPrefs(changes.focustube_prefs.newValue as UserPrefs);
@@ -285,15 +307,14 @@ export default function App() {
   // ── Actions ────────────────────────────────────────────────────────────────
 
   const handleStart = (selectedTopic?: string) => {
-    if (!tabId) return;
     const val = (selectedTopic || topic).trim();
     if (!val) return;
-    chrome.runtime.sendMessage({ type: 'SESSION_START', tabId, topic: val });
+    chrome.runtime.sendMessage({ type: 'SESSION_START', tabId: tabId || undefined, topic: val });
   };
 
-  const handlePause = () => tabId && chrome.runtime.sendMessage({ type: 'SESSION_PAUSE', tabId });
-  const handleResume = () => tabId && chrome.runtime.sendMessage({ type: 'SESSION_RESUME', tabId });
-  const handleEnd = () => tabId && chrome.runtime.sendMessage({ type: 'SESSION_END', tabId });
+  const handlePause = () => chrome.runtime.sendMessage({ type: 'SESSION_PAUSE', tabId: tabId || undefined });
+  const handleResume = () => chrome.runtime.sendMessage({ type: 'SESSION_RESUME', tabId: tabId || undefined });
+  const handleEnd = () => chrome.runtime.sendMessage({ type: 'SESSION_END', tabId: tabId || undefined });
 
   const openDashboard = () => {
     chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
@@ -301,6 +322,13 @@ export default function App() {
 
   const openSettings = () => {
     chrome.runtime.openOptionsPage();
+  };
+
+  const toggleAlwaysOn = async () => {
+    const current = prefs?.alwaysOn ?? false;
+    const updated = normalizePrefs({ ...(prefs || {}), alwaysOn: !current });
+    setPrefs(updated);
+    await chrome.storage.local.set({ focustube_prefs: updated });
   };
 
   // ── Computed ───────────────────────────────────────────────────────────────
@@ -322,7 +350,63 @@ export default function App() {
           <span style={{ color: '#3ea6ff' }}><IconGraduate /></span>
           <span style={S.logoText}>LearnYT</span>
         </div>
-        <div style={S.statusDot(!!isSessionActive)} title={isSessionActive ? 'Session active' : 'No active session'} />
+        <div style={S.statusDot(!!isSessionActive || !!prefs?.alwaysOn)} title={isSessionActive ? 'Session active' : prefs?.alwaysOn ? 'Always-On active' : 'No active session'} />
+      </div>
+
+      {/* Always-On Protection Row */}
+      <div
+        id="learnyt-alwayson-toggle"
+        role="switch"
+        aria-checked={prefs?.alwaysOn ?? false}
+        onClick={toggleAlwaysOn}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          background: prefs?.alwaysOn ? 'rgba(34, 197, 94, 0.1)' : '#161c28',
+          border: `1px solid ${prefs?.alwaysOn ? 'rgba(34, 197, 94, 0.3)' : '#2d3748'}`,
+          borderRadius: 12,
+          padding: '10px 14px',
+          marginBottom: 14,
+          cursor: 'pointer',
+          transition: 'all 0.2s ease',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 18 }}>🛡️</span>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: prefs?.alwaysOn ? '#4ade80' : '#e2e8f0' }}>
+              Always-On Protection
+            </div>
+            <div style={{ fontSize: 11, color: '#94a3b8' }}>
+              {prefs?.alwaysOn ? 'Active — Filtering YouTube' : 'Standby — Enable continuous protection'}
+            </div>
+          </div>
+        </div>
+        <div
+          style={{
+            width: 38,
+            height: 22,
+            borderRadius: 11,
+            background: prefs?.alwaysOn ? '#22c55e' : '#334155',
+            position: 'relative',
+            transition: 'background 0.2s',
+          }}
+        >
+          <div
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              background: '#fff',
+              position: 'absolute',
+              top: 3,
+              left: prefs?.alwaysOn ? 19 : 3,
+              transition: 'left 0.2s ease',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
+            }}
+          />
+        </div>
       </div>
 
       {/* ── Active Session View ────────────────────────────────────────────── */}
@@ -353,15 +437,15 @@ export default function App() {
 
           <div style={S.btnRow}>
             {session!.status === 'active' ? (
-              <button onClick={handlePause} style={S.actionBtn('#f59e0b', '#1f1504')}>
+              <button id="ft-pause-btn" onClick={handlePause} style={S.actionBtn('#f59e0b', '#1f1504')}>
                 <IconPause /> Pause
               </button>
             ) : (
-              <button onClick={handleResume} style={S.actionBtn('#22c55e', '#0d1f12')}>
+              <button id="ft-resume-btn" onClick={handleResume} style={S.actionBtn('#22c55e', '#0d1f12')}>
                 <IconPlay /> Resume
               </button>
             )}
-            <button onClick={handleEnd} style={S.actionBtn('#ef4444', '#1f0d0d')}>
+            <button id="ft-end-btn" onClick={handleEnd} style={S.actionBtn('#ef4444', '#1f0d0d')}>
               <IconStop /> End
             </button>
           </div>

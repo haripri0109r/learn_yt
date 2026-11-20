@@ -34,6 +34,7 @@ import {
   removePlayerBlocker,
 } from './filters/watch-player';
 import { applyNotificationsFilter } from './filters/notifications';
+import { applyPlaylistFilter } from './filters/playlist';
 import {
   extractMetadata,
   processedElements,
@@ -41,6 +42,8 @@ import {
   hideElement,
   showElement,
   releaseSkeleton,
+  isPlayerNode,
+  isPlaylistPanelNode,
 } from './filters/utils';
 import { shouldHide } from '../lib/should-hide';
 import { debugLogSync } from '../lib/debug';
@@ -126,6 +129,7 @@ function applyGenericVideoCardFilter(keywords: string[], prefs: UserPrefs): void
   const elements = document.querySelectorAll(GENERIC_CARD_SELECTORS);
 
   elements.forEach((el) => {
+    if (isPlayerNode(el)) return;
     if (processedElements.has(el)) return;
 
     const meta = extractMetadata(el);
@@ -160,6 +164,7 @@ export function setupObserver(
   keywords: string[],
   topic: string,
   prefs: UserPrefs,
+  isSessionActive = true,
 ): void {
   disconnectObserver();
 
@@ -179,47 +184,89 @@ export function setupObserver(
   }
 
   // 3. Shorts Blocking
-  if (pageType === 'shorts' && prefs.filterShorts) {
+  if (pageType === 'shorts' && prefs.filterShorts !== false) {
     applyShortsFilter(topic, prefs.defaultTopic);
     return;
   }
 
-  // 4. Watch Player Blocking
-  if (pageType === 'watch') {
-    applyWatchPlayerFilter(keywords, topic, prefs);
-    setupWatchPlayerObserver(keywords, topic, prefs);
-    // Continue to set up the observer — sidebar recommendations need filtering too
-  }
+  // 4. Watch Page Handling:
+  // STRICT PLAYER ISOLATION: The main video player is completely untouched.
+  // Sidebar recommendations (#secondary) are filtered below.
 
   // Initial synchronous filter pass (catches cards already in DOM)
-  processFilters(pageType, keywords, topic, prefs);
+  processFilters(pageType, keywords, topic, prefs, isSessionActive);
 
+  const isRelevantMutation = (m: MutationRecord): boolean => {
+    if (isPlayerNode(m.target) || isPlaylistPanelNode(m.target)) return false;
+    if (m.addedNodes && m.addedNodes.length > 0) {
+      const allExempt = Array.from(m.addedNodes).every((node) => isPlayerNode(node) || isPlaylistPanelNode(node));
+      if (allExempt) return false;
+    }
+    return true;
+  };
+
+  if (pageType === 'watch') {
+    const secondary = document.querySelector('#secondary');
+    if (secondary) {
+      // Sidebar is already present: observe ONLY the sidebar recommendations.
+      // The video player subtree and playlist panel queue are 100% unobserved and untouched.
+      currentObserver = new MutationObserver((mutations) => {
+        const relevant = mutations.filter(isRelevantMutation);
+        if (relevant.length === 0) return;
+        debouncedWithMaxWait(() => {
+          processFilters(pageType, keywords, topic, prefs, isSessionActive);
+        });
+      });
+      currentObserver.observe(secondary, { childList: true, subtree: true });
+      return;
+    }
+  }
+
+  // Fallback / standard pages observer:
   // Observe ytd-page-manager (if present) or document.body as a stable container.
   // Guarantees we never lose mutations due to element recreation / SPA detachment.
   const stableRoot = document.querySelector('ytd-page-manager') || document.body;
+  let secondaryAttached = false;
 
-  currentObserver = new MutationObserver(() => {
+  currentObserver = new MutationObserver((mutations) => {
+    // If on watch page and #secondary wasn't ready at setupObserver time:
+    if (pageType === 'watch' && !secondaryAttached) {
+      const secondary = document.querySelector('#secondary');
+      if (secondary) {
+        secondaryAttached = true;
+        currentObserver?.disconnect();
+        currentObserver = new MutationObserver((secMutations) => {
+          const relevant = secMutations.filter(isRelevantMutation);
+          if (relevant.length === 0) return;
+          debouncedWithMaxWait(() => {
+            processFilters(pageType, keywords, topic, prefs, isSessionActive);
+          });
+        });
+        currentObserver.observe(secondary, { childList: true, subtree: true });
+        debouncedWithMaxWait(() => {
+          processFilters(pageType, keywords, topic, prefs, isSessionActive);
+        });
+        return;
+      }
+    }
+
+    // Filter out any mutations occurring inside the player subtree or playlist panel
+    const relevant = mutations.filter(isRelevantMutation);
+    if (relevant.length === 0) {
+      // All mutations occurred inside the player or playlist queue — ignore completely!
+      return;
+    }
+
     debouncedWithMaxWait(() => {
-      processFilters(pageType, keywords, topic, prefs);
+      processFilters(pageType, keywords, topic, prefs, isSessionActive);
     });
   });
 
   currentObserver.observe(stableRoot, { childList: true, subtree: true });
 
-  // Video Observer — always disconnect and re-attach cleanly. (Bug 6 fix)
-  // Previous code had `if (!videoObserver)` which prevented re-attachment when
-  // the video element was absent on first setup but present later.
-  if (videoObserver) videoObserver.disconnect();
-  videoObserver = new MutationObserver(() => {
-    // If the video src changes, a new video has loaded (e.g., miniplayer autoplay).
-    // Re-evaluate to ensure the new video isn't entertainment content.
-    debouncedWithMaxWait(() => {
-      applyWatchPlayerFilter(keywords, topic, prefs);
-    });
-  });
-  const player = document.querySelector('#movie_player video') || document.querySelector('video');
-  if (player) {
-    videoObserver.observe(player, { attributeFilter: ['src'] });
+  if (videoObserver) {
+    videoObserver.disconnect();
+    videoObserver = null;
   }
 }
 
@@ -227,41 +274,47 @@ export function setupObserver(
 // Filter routing — routes each PageType to the correct filter function
 // ---------------------------------------------------------------------------
 
-function processFilters(pageType: PageType, keywords: string[], topic: string, prefs: UserPrefs): void {
+function processFilters(
+  pageType: PageType,
+  keywords: string[],
+  topic: string,
+  prefs: UserPrefs,
+  isSessionActive = true,
+): void {
   debugLogSync('OBSERVER', { pageType, keywordsCount: keywords.length, keywords, filterHome: prefs.filterHome });
 
   if (pageType === 'home' || pageType === 'subscriptions') {
-    if (prefs.filterHome) {
-      applyHomepageFilter(keywords, topic, onHideCallback, onShowCallback, prefs);
+    if (prefs.filterHome !== false) {
+      applyHomepageFilter(keywords, topic, onHideCallback, onShowCallback, prefs, isSessionActive);
     }
+  } else if (pageType === 'playlist') {
+    applyPlaylistFilter(keywords, onHideCallback, onShowCallback, prefs);
   } else if (
     pageType === 'search' ||
     pageType === 'history' ||
     pageType === 'library' ||
-    pageType === 'playlist' ||
     pageType === 'explore'
   ) {
-    if (prefs.filterSearch) {
-      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs);
+    if (prefs.filterSearch !== false) {
+      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts !== false, prefs, topic);
     }
   } else if (pageType === 'watch') {
-    if (prefs.filterSidebar) {
+    applyWatchPlayerFilter(keywords, topic, prefs);
+    if (prefs.filterSidebar !== false) {
       applySidebarFilter(keywords, onHideCallback, onShowCallback, prefs);
     }
   } else if (pageType === 'channel') {
     // Allowed channel page — classify individual video cards so mixed/neutral channels
     // don't silently expose entertainment content. Uses the search filter because
     // channel grids use the same DOM structure as search results. (Bug 5 fix)
-    if (prefs.filterSearch) {
-      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts, prefs);
+    if (prefs.filterSearch !== false) {
+      applySearchFilter(keywords, onHideCallback, onShowCallback, prefs.filterShorts !== false, prefs, topic);
     }
   } else {
     // 'other' or any future YouTube route — generic fallback scanner. (Bug 4 fix)
     // This is the fail-safe: unknown routes MUST NOT mean "disable filtering."
     // Uses the existing shouldHide() classifier so no new classification logic is introduced.
-    if (keywords.length > 0) {
-      applyGenericVideoCardFilter(keywords, prefs);
-    }
+    applyGenericVideoCardFilter(keywords, prefs);
   }
 
   // Always apply notifications filter globally (regardless of page type)

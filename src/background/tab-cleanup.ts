@@ -8,7 +8,7 @@ export function setupTabCleanup() {
     const data = await chrome.storage.local.get([sessionKey, alwaysOnKey]);
     const session = data[sessionKey] as SessionState;
     
-    if (session && (session.status === 'active' || session.status === 'paused')) {
+    if (session && !session.isMirror && (session.status === 'active' || session.status === 'paused')) {
       await endSession(tabId, session);
     } else if (session) {
       await chrome.storage.local.remove(sessionKey);

@@ -18,24 +18,73 @@ import { debugLogSync } from '../../lib/debug';
 // Exported so observer.ts can reset it on disconnect.
 // ---------------------------------------------------------------------------
 
-export const processedElements = new WeakSet<Element>();
+export let processedElements = new WeakSet<Element>();
 
-/** Marks an element as processed by adding it to the WeakSet and setting the data-ft-processed DOM attribute. */
-export function markAsProcessed(el: Element): void {
+/** Checks whether an element has been marked as processed. */
+export function isProcessed(el: Element): boolean {
+  return processedElements.has(el);
+}
+
+/** Marks an element as processed by adding it to the WeakSet and setting DOM tracking attributes. */
+export function markAsProcessed(el: Element, title?: string): void {
   processedElements.add(el);
   el.setAttribute('data-ft-processed', 'true');
+  if (title) {
+    el.setAttribute('data-ft-processed-title', title);
+  }
 }
 
 /** Reset the processed tracking set (call on SPA navigation / disconnect). */
 export function resetProcessedElements(): void {
-  // WeakSet has no .clear(), so we replace the module's internal tracking
-  // by marking all elements as stale. On next filter pass, processedElements
-  // will start fresh when we re-export (module-level singleton).
-  //
-  // Implementation note: we can't truly "clear" a WeakSet. Instead,
-  // on SPA navigation the old DOM elements get GC'd and the WeakSet entries
-  // are automatically dropped. New DOM elements will not be in the set.
-  // The function signature is kept for clarity / symmetry with restore.ts.
+  processedElements = new WeakSet<Element>();
+}
+
+// ---------------------------------------------------------------------------
+// Player Exclusion Check
+// ---------------------------------------------------------------------------
+
+const PLAYER_SELECTORS = [
+  '#player',
+  '#player-container',
+  '#player-container-inner',
+  'ytd-player',
+  '#movie_player',
+  '.html5-video-player',
+  'video',
+  '.ytp-chrome-bottom',
+  '.ytp-chrome-top',
+  '.html5-video-container',
+].join(',');
+
+/**
+ * Checks if a node is part of the main YouTube video player subtree.
+ * Uses narrow, player-specific selectors so that other areas of YouTube
+ * (and other parts of #primary like comments/description) are never falsely excluded.
+ */
+export function isPlayerNode(node: Node | null): boolean {
+  if (!node) return false;
+  const el = (node instanceof Element ? node : node.parentElement) as Element | null;
+  if (!el) return false;
+  return !!el.closest?.(PLAYER_SELECTORS);
+}
+
+const PLAYLIST_PANEL_SELECTORS = [
+  '#playlist',
+  'ytd-playlist-panel-renderer',
+  'ytd-playlist-panel-video-renderer',
+  'ytd-playlist-panel-item-renderer',
+  'yt-playlist-manager',
+].join(',');
+
+/**
+ * Checks if a node is part of the YouTube watch-page playlist panel subtree.
+ * The playlist panel represents the playback queue, not generic recommendation cards.
+ */
+export function isPlaylistPanelNode(node: Node | null): boolean {
+  if (!node) return false;
+  const el = (node instanceof Element ? node : node.parentElement) as Element | null;
+  if (!el) return false;
+  return !!el.closest?.(PLAYLIST_PANEL_SELECTORS);
 }
 
 // ---------------------------------------------------------------------------
@@ -45,8 +94,10 @@ export function resetProcessedElements(): void {
 /**
  * Hides a video card element.
  * Uses `display: none !important` to override YouTube's inline and class styles.
+ * Strict Player Exclusion: Never hides or modifies player elements.
  */
 export function hideElement(el: HTMLElement, onHide: () => void): void {
+  if (isPlayerNode(el)) return;
   el.setAttribute('data-learnyt-hidden', 'true');
   el.style.setProperty('display', 'none', 'important');
   onHide();
@@ -55,8 +106,10 @@ export function hideElement(el: HTMLElement, onHide: () => void): void {
 /**
  * Marks an element as allowed (visible).
  * Does NOT set `display: block` — we let YouTube control its own layout.
+ * Strict Player Exclusion: Never modifies player elements.
  */
 export function showElement(el: HTMLElement, onShow: () => void): void {
+  if (isPlayerNode(el)) return;
   el.setAttribute('data-learnyt-hidden', 'false');
   el.style.removeProperty('display');
   onShow();
@@ -115,23 +168,6 @@ export function extractMetadata(el: Element): VideoMetadata {
     if (anchor?.title) title = anchor.title.trim();
   }
 
-  // Aggressive Fallback: if STILL no title (e.g. ytd-movie-renderer or new A/B experiments),
-  // extract all text from yt-formatted-string or just use the raw innerText.
-  if (!title) {
-    const formattedStrings = Array.from(el.querySelectorAll('yt-formatted-string'))
-      .map(node => node.textContent?.trim())
-      .filter(Boolean);
-    if (formattedStrings.length > 0) {
-      title = formattedStrings.join(' ');
-    } else {
-      const rawText = (el as HTMLElement).innerText?.trim();
-      if (rawText) {
-        // Take the first non-empty line as the title
-        title = rawText.split('\n').map(s => s.trim()).filter(Boolean)[0] || rawText;
-      }
-    }
-  }
-
   // --- Channel extraction ---
   let channel = '';
   for (const sel of SelectorConfig.metadata.channel) {
@@ -157,6 +193,13 @@ export function extractMetadata(el: Element): VideoMetadata {
     }
   }
 
+  // --- Description / snippet extraction ---
+  let description = '';
+  const descEl = el.querySelector('#description-text, yt-formatted-string.metadata-snippet-text, .metadata-snippet-container, #description');
+  if (descEl?.textContent?.trim()) {
+    description = descEl.textContent.trim();
+  }
+
   // --- Skeleton detection ---
   // Skeleton elements have no visible text AND have loading indicators
   const hasNoText = !title && !channel && !ariaLabel;
@@ -179,6 +222,7 @@ export function extractMetadata(el: Element): VideoMetadata {
     title,
     channel,
     ariaLabel,
+    description: description || undefined,
     isSkeleton,
     isProcessed,
   };
@@ -193,8 +237,9 @@ export function extractMetadata(el: Element): VideoMetadata {
  * Used to wholesale-hide Shorts rows on the homepage/search.
  */
 export function isShortsShelf(el: Element): boolean {
-  // ytd-reel-shelf-renderer is always a Shorts shelf
-  if (el.tagName.toLowerCase() === 'ytd-reel-shelf-renderer') return true;
+  const tag = el.tagName.toLowerCase();
+  // ytd-reel-shelf-renderer or grid-shelf-view-model is always a Shorts shelf
+  if (tag === 'ytd-reel-shelf-renderer' || tag === 'grid-shelf-view-model') return true;
 
   // ytd-rich-section-renderer that contains a reel shelf
   if (

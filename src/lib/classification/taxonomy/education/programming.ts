@@ -13,8 +13,11 @@ const module: TaxonomyCategoryModule = {
         'intermediate', 'advanced', 'full course', 'crash course', 'masterclass',
         'bootcamp', 'roadmap', 'step by step', 'how to code', 'how to program',
         'software development', 'software engineering', 'clean code',
-        'design pattern', 'solid principles', 'refactoring', 'debugging',
+        'framework', 'frameworks', 'library', 'libraries', 'architecture',
+        'dependency injection', 'inversion of control', 'ioc',
+        'design pattern', 'design patterns', 'solid principles', 'refactoring', 'debugging',
         'oop', 'object oriented', 'functional programming',
+        'backend', 'frontend', 'full stack', 'fullstack', 'rest api', 'microservices',
       ],
     },
     python: {
@@ -45,8 +48,8 @@ const module: TaxonomyCategoryModule = {
       weight: 42,
       keywords: [
         'java', 'java tutorial', 'java basics', 'java programming',
-        'spring', 'spring boot', 'spring mvc', 'hibernate', 'jpa',
-        'maven', 'gradle', 'junit', 'mockito',
+        'spring', 'spring framework', 'spring boot', 'spring mvc', 'spring security',
+        'hibernate', 'jpa', 'maven', 'gradle', 'junit', 'mockito',
         'jvm', 'jit', 'garbage collection java', 'bytecode',
         'java streams', 'java lambda', 'java generics', 'java concurrency',
         'kotlin', 'android development',
@@ -66,7 +69,7 @@ const module: TaxonomyCategoryModule = {
     mobile: {
       weight: 40,
       keywords: [
-        'react native', 'flutter', 'dart', 'swift', 'swiftui', 'ios development',
+        'react native', 'flutter', 'dart', 'swift language', 'swift programming', 'swift tutorial', 'swiftui', 'apple swift', 'ios development',
         'android development', 'kotlin android', 'jetpack compose',
         'mobile app', 'app development', 'cross platform',
       ],
