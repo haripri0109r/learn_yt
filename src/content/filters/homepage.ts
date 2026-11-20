@@ -220,8 +220,11 @@ export function applyHomepageFilter(
       // releaseSkeleton() releases them from anti-flicker CSS so they don't freeze invisible.
       if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
-      // If no text at all (non-video element like ads, banners), skip
-      if (!meta.title && !meta.channel && !meta.ariaLabel) return;
+      // If no text at all yet (loading card or skeleton), release from anti-flicker
+      if (!meta.title && !meta.channel && !meta.ariaLabel) {
+        releaseSkeleton(el as HTMLElement);
+        return;
+      }
 
       // Mark as processed NOW
       markAsProcessed(el);

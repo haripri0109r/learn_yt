@@ -23,8 +23,7 @@ const module: TaxonomyCategoryModule = {
         'sorting', 'quicksort', 'mergesort', 'heapsort', 'counting sort', 'radix sort',
         'binary search', 'two pointer', 'sliding window', 'fast slow pointer',
         'time complexity', 'space complexity', 'big o notation', 'big-o',
-        'leetcode', 'neetcode', 'striver', 'take u forward', 'love babbar',
-        'competitive programming', 'codeforces', 'hackerrank', 'codechef',
+        'leetcode', 'competitive programming', 'codeforces', 'hackerrank', 'codechef',
       ],
     },
     operating_systems: {

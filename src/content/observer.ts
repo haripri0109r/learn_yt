@@ -168,6 +168,14 @@ export function setupObserver(
 ): void {
   disconnectObserver();
 
+  // Reset page-level blockers when navigating across different page types
+  if (pageType !== 'channel') {
+    removeChannelBlocker();
+  }
+  if (pageType !== 'shorts') {
+    restoreShorts();
+  }
+
   // 1. Route Blocking (Gaming, Music, Trending, etc.)
   if (applyRouteBlocker(pageType, topic, prefs.defaultTopic)) {
     return; // Stop setting up filters, page is fully blocked
@@ -183,10 +191,26 @@ export function setupObserver(
     // classified by processFilters() and the MutationObserver below. (Bug 5 fix)
   }
 
-  // 3. Shorts Blocking
-  if (pageType === 'shorts' && prefs.filterShorts !== false) {
-    applyShortsFilter(topic, prefs.defaultTopic);
-    return;
+  // 3. Shorts Handling (classify active reel & observe reel scrolls)
+  if (pageType === 'shorts') {
+    if (prefs.filterShorts !== false) {
+      applyShortsFilter(topic, prefs.defaultTopic, keywords, prefs.strictMode);
+      currentObserver = new MutationObserver(() => {
+        debouncedWithMaxWait(() => {
+          applyShortsFilter(topic, prefs.defaultTopic, keywords, prefs.strictMode);
+        });
+      });
+      const shortsContainer = document.querySelector('ytd-shorts') || document.body;
+      currentObserver.observe(shortsContainer, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['is-active'],
+      });
+      return;
+    } else {
+      restoreShorts();
+    }
   }
 
   // 4. Watch Page Handling:

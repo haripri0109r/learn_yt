@@ -75,7 +75,10 @@ export function applySearchFilter(
     if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
     // Non-video elements (channels, playlists, posts) — apply same filter
-    if (!meta.title && !meta.channel && !meta.ariaLabel) return;
+    if (!meta.title && !meta.channel && !meta.ariaLabel) {
+      releaseSkeleton(el as HTMLElement);
+      return;
+    }
 
     // Stale caching check: if already processed and title has not changed, skip
     if (processedElements.has(el) && el.getAttribute('data-ft-processed-title') === meta.title) return;

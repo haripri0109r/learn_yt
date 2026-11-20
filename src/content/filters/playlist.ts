@@ -53,7 +53,10 @@ export function applyPlaylistFilter(
       return;
     }
 
-    if (!meta.title && !meta.channel && !meta.ariaLabel) return;
+    if (!meta.title && !meta.channel && !meta.ariaLabel) {
+      releaseSkeleton(el as HTMLElement);
+      return;
+    }
 
     markAsProcessed(el);
 

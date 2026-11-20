@@ -42,10 +42,15 @@ export function applyChannelFilter(keywords: string[], prefs?: UserPrefs): boole
 }
 
 function blockChannel(channelName: string): void {
-  // Hide the entire page manager so no channel content (videos, tabs, banners) is visible
-  const pageManager = document.querySelector('#page-manager') as HTMLElement | null;
-  if (pageManager) {
-    pageManager.style.setProperty('display', 'none', 'important');
+  // Hide channel contents while isolating other YouTube surfaces
+  const channelBrowse = document.querySelector('ytd-browse[page-subtype="channels"]') as HTMLElement | null;
+  if (channelBrowse) {
+    channelBrowse.style.setProperty('display', 'none', 'important');
+  } else {
+    const pageManager = document.querySelector('#page-manager') as HTMLElement | null;
+    if (pageManager) {
+      pageManager.style.setProperty('display', 'none', 'important');
+    }
   }
 
   // Inject overlay if it doesn't exist
@@ -90,6 +95,11 @@ function blockChannel(channelName: string): void {
 export function removeChannelBlocker(): void {
   const blocker = document.getElementById('learnyt-channel-blocker');
   if (blocker) blocker.remove();
+
+  const channelBrowse = document.querySelector('ytd-browse[page-subtype="channels"]') as HTMLElement | null;
+  if (channelBrowse) {
+    channelBrowse.style.removeProperty('display');
+  }
 
   const pageManager = document.querySelector('#page-manager') as HTMLElement | null;
   if (pageManager) {

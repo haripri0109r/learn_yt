@@ -145,7 +145,7 @@ export class ClassificationEngine {
 
     const hasStrongEntertainmentGenre = entKeywords.some(k => [
       'comedy', 'funny', 'funniest', 'comedian', 'roast', 'standup', 'stand up comedy', 'skit', 'parody', 'spoof', 'memes compilation',
-      'reaction', 'reactions', 'reaction video', 'reaction videos', 'reacting to',
+      'reaction video', 'reaction videos', 'reacting to', 'reacts to',
       'prank', 'pranks', 'gone wrong',
       'drama', 'beef', 'exposed', 'gossip',
       'challenge', 'challenges', '24 hours', '24 hours in', '24 hours inside', 'hotel room', '$1 vs', 'cheap vs expensive',
@@ -242,8 +242,12 @@ export class ClassificationEngine {
     await this.cache.warmFromStorage();
   }
 
-  /** Clears L1 cache (e.g. when topic changes) */
-  invalidateCache(): void {
-    this.cache.invalidateMemory();
+  /** Clears L1 and optionally persistent storage (e.g. when topic or profile changes) */
+  invalidateCache(clearStorage = false): void {
+    if (clearStorage) {
+      this.cache.invalidateAll().catch(() => {});
+    } else {
+      this.cache.invalidateMemory();
+    }
   }
 }

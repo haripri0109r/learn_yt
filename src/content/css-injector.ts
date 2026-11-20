@@ -2,12 +2,6 @@
 const style = document.createElement('style');
 style.id = 'learnyt-preload';
 style.textContent = `
-  /* Hide home page grid completely until observer starts */
-  ytd-browse[page-subtype="home"] ytd-rich-grid-renderer #contents,
-  ytd-rich-grid-renderer #contents {
-    display: none !important;
-  }
-  
   /* Hidden element enforcement: guarantee elements marked hidden are never displayed */
   [data-learnyt-hidden="true"] {
     display: none !important;
@@ -38,3 +32,17 @@ style.textContent = `
   }
 `;
 document.documentElement.appendChild(style);
+
+// Safety auto-release fallback: prevent cards from becoming permanently invisible
+setTimeout(() => {
+  try {
+    const unhandled = document.querySelectorAll(
+      'ytd-video-renderer:not([data-learnyt-hidden]), ytd-grid-video-renderer:not([data-learnyt-hidden]), ytd-rich-item-renderer:not([data-learnyt-hidden]), ytd-compact-video-renderer:not([data-learnyt-hidden]), yt-lockup-view-model:not([data-learnyt-hidden])'
+    );
+    unhandled.forEach((el) => {
+      if (!el.hasAttribute('data-learnyt-hidden')) {
+        el.setAttribute('data-learnyt-hidden', 'false');
+      }
+    });
+  } catch {}
+}, 2500);

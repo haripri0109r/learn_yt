@@ -25,14 +25,10 @@ interface WatchDecision {
 
 const decisionCache = new Map<string, WatchDecision>();
 let activeBlockedVideoId: string | null = null;
-let boundVideo: HTMLVideoElement | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
-function onVideoPlay(e: Event) {
-  const currentVideoId = getUrlVideoId();
-  if (currentVideoId && activeBlockedVideoId === currentVideoId) {
-    (e.target as HTMLVideoElement).pause();
-  }
+export function clearWatchPlayerCache(): void {
+  decisionCache.clear();
 }
 
 function getUrlVideoId(): string {
@@ -55,11 +51,6 @@ export function removePlayerBlocker(): void {
   if (blocker) {
     blocker.remove();
   }
-
-  if (boundVideo) {
-    boundVideo.removeEventListener('play', onVideoPlay);
-    boundVideo = null;
-  }
 }
 
 export function applyWatchPlayerFilter(
@@ -73,8 +64,9 @@ export function applyWatchPlayerFilter(
     return;
   }
 
-  // Check cache first
-  const cached = decisionCache.get(videoId);
+  // Check cache first with contextual key
+  const cacheKey = `${videoId}:${topic}:${prefs?.strictMode ? 'strict' : 'balanced'}`;
+  const cached = decisionCache.get(cacheKey);
   if (cached) {
     if (cached.decision === 'BLOCK') {
       enforceBlock(videoId, cached.title, cached.channel, topic);
@@ -158,8 +150,9 @@ function evaluateActiveVideo(
   const hide = shouldHide(title, channel, title, keywords, strictMode, description);
   const decision = hide ? 'BLOCK' : 'ALLOW';
 
-  // Cache decision
-  decisionCache.set(videoId, { videoId, decision, title, channel });
+  // Cache decision with contextual key
+  const cacheKey = `${videoId}:${topic}:${strictMode ? 'strict' : 'balanced'}`;
+  decisionCache.set(cacheKey, { videoId, decision, title, channel });
 
   if (hide) {
     enforceBlock(videoId, title, channel, topic);
@@ -176,35 +169,7 @@ function enforceBlock(
 ): void {
   activeBlockedVideoId = videoId;
 
-  // 1. Pause video ONCE
-  const video = document.querySelector('video') as HTMLVideoElement | null;
-  if (video) {
-    if (!video.paused) {
-      video.pause();
-    }
-    if (boundVideo !== video) {
-      if (boundVideo) boundVideo.removeEventListener('play', onVideoPlay);
-      boundVideo = video;
-      video.addEventListener('play', onVideoPlay);
-    }
-  } else {
-    // If video element not ready yet, catch it once it attaches
-    const onVideoAttach = () => {
-      const v = document.querySelector('video');
-      if (v && activeBlockedVideoId === videoId) {
-        if (!v.paused) v.pause();
-        if (boundVideo !== v) {
-          if (boundVideo) boundVideo.removeEventListener('play', onVideoPlay);
-          boundVideo = v;
-          v.addEventListener('play', onVideoPlay);
-        }
-      }
-    };
-    setTimeout(onVideoAttach, 150);
-    setTimeout(onVideoAttach, 400);
-  }
-
-  // 2. Mount player blocker overlay if not already present
+  // Mount player blocker overlay outside the player subtree if not already present
   let blocker = document.getElementById('learnyt-player-blocker');
   if (blocker) {
     return; // Already mounted and blocking
@@ -233,11 +198,14 @@ function enforceBlock(
     backdrop-filter: blur(8px);
   `;
 
-  // Mount inside #movie_player, #player-container-outer, or fallback to body
+  // Mount on player container (isolated from the active video player's internal DOM)
   const container =
-    document.querySelector('#movie_player') ||
-    document.querySelector('#player-container-outer, #player-container-inner, #player') ||
+    document.querySelector('#player-container-outer') ||
+    document.querySelector('#player-container') ||
+    document.querySelector('#player') ||
+    document.querySelector('#full-bleed-container') ||
     document.body;
+
   if (container !== document.body) {
     const computedPos = window.getComputedStyle(container).position;
     if (computedPos === 'static') {
@@ -249,7 +217,6 @@ function enforceBlock(
   const safeTitle = escapeHtml(title || 'Entertainment Video');
   const safeTopic = escapeHtml(topic || 'your focus topic');
   const searchUrl = topic ? `/results?search_query=${encodeURIComponent(topic)}` : '/';
-  const hasPlaylist = window.location.search.includes('list=');
 
   blocker.innerHTML = `
     <div style="font-size: 52px; margin-bottom: 8px;">🎓</div>
@@ -271,22 +238,8 @@ function enforceBlock(
         background: transparent; color: #3ea6ff; border: 1px solid #3ea6ff; padding: 10px 20px; border-radius: 20px;
         text-decoration: none; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
       ">🔍 Search ${safeTopic}</a>
-      ${hasPlaylist ? `
-      <button id="ft-player-next" style="
-        background: #272727; color: #fff; border: 1px solid #444; padding: 10px 20px; border-radius: 20px;
-        cursor: pointer; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
-      ">⏭ Next in Playlist</button>` : ''}
     </div>
   `;
-
-  if (hasPlaylist) {
-    blocker.querySelector('#ft-player-next')?.addEventListener('click', () => {
-      const nextBtn = document.querySelector('.ytp-next-button') as HTMLElement | null;
-      if (nextBtn) {
-        nextBtn.click();
-      }
-    });
-  }
 }
 
 export function setupWatchPlayerObserver(

@@ -93,14 +93,18 @@ export function setupSpaNavigator(
     // is mid-transition. We must not prematurely tear down or reinitialize the observer.
     if (isWatchToWatch) {
       if (source === 'yt-navigate-finish') {
+        if (watchFallbackTimer) {
+          clearTimeout(watchFallbackTimer);
+          watchFallbackTimer = null;
+        }
         triggerNavigation(source, currentUrl);
       } else if (source === 'learnyt-pushstate' || source === 'yt-page-data-updated' || source === 'popstate') {
-        // Schedule a safety fallback in case YouTube does not emit yt-navigate-finish
+        // Fast debounced update (200ms) for watch-to-watch transitions
         if (!watchFallbackTimer && currentUrl !== lastUrl) {
           watchFallbackTimer = setTimeout(() => {
             watchFallbackTimer = null;
-            triggerNavigation(`${source}-fallback`, window.location.href);
-          }, 2500);
+            triggerNavigation(`${source}-update`, window.location.href);
+          }, 200);
         }
       }
       return;

@@ -103,11 +103,11 @@ export function applyTier(
 }
 
 /**
- * Invalidates the in-memory cache.
+ * Invalidates the in-memory cache and optionally persistent storage.
  * Must be called when the session topic or scoring profile changes.
  */
-export function invalidateCache(): void {
-  engine.invalidateCache();
+export function invalidateCache(clearStorage = false): void {
+  engine.invalidateCache(clearStorage);
 }
 
 /**

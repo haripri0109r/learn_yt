@@ -7,6 +7,8 @@ import { setupObserver, disconnectObserver, setStatsCallbacks, restoreAllGlobalB
 import { mountOverlay, unmountOverlay } from './overlay';
 import { removeLearningHeader } from './filters/homepage';
 import { normalizePrefs } from '../lib/storage';
+import { invalidateCache } from '../lib/classification';
+import { clearWatchPlayerCache } from './filters/watch-player';
 
 let currentTabId: number | null = null;
 let currentPrefs: UserPrefs | null = null;
@@ -45,6 +47,9 @@ async function init() {
 
     if (changes.focustube_prefs) {
       currentPrefs = normalizePrefs(changes.focustube_prefs.newValue as UserPrefs | undefined);
+      invalidateCache(true);
+      clearWatchPlayerCache();
+      clearAllProcessedFlags();
       onFilterStateChange();
     }
 
@@ -61,6 +66,9 @@ async function init() {
           hiddenCount: 0,
           shownCount: 0,
         };
+        invalidateCache(true);
+        clearWatchPlayerCache();
+        clearAllProcessedFlags();
         onFilterStateChange();
       });
     }
@@ -232,7 +240,7 @@ function getKeywords(): string[] {
     return Array.from(new Set([...currentSession.keywords, ...careerKeywords]));
   }
   if (currentPrefs?.alwaysOn) {
-    return currentPrefs.defaultKeywords ?? [];
+    return Array.from(new Set([...(currentPrefs.defaultKeywords ?? []), ...careerKeywords]));
   }
   return [];
 }

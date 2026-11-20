@@ -29,23 +29,21 @@ export function applyShortsFilter(
     if (raw && raw !== 'YouTube') title = raw;
   }
 
-  if (title) {
-    const hide = shouldHide(title, channel, title, keywords, strictMode);
-    if (!hide) {
-      // Educational Short! Allow it!
-      restoreShorts();
-      return;
-    }
+  if (!title) {
+    // If metadata has not loaded yet into active reel or title, wait for mutation
+    return;
+  }
+
+  const hide = shouldHide(title, channel, title, keywords, strictMode);
+  if (!hide) {
+    // Educational Short! Allow it!
+    restoreShorts();
+    return;
   }
 
   if (document.getElementById('learnyt-shorts-blocker')) return;
 
-  // Hide the Shorts player
-  const shortsContainer = document.querySelector('ytd-shorts') as HTMLElement | null;
-  if (shortsContainer) {
-    shortsContainer.style.setProperty('display', 'none', 'important');
-  }
-
+  // Mount overlay over entertainment short
   const blocker = document.createElement('div');
   blocker.id = 'learnyt-shorts-blocker';
   blocker.style.cssText = `

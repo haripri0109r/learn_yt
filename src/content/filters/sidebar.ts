@@ -38,24 +38,8 @@ export function applySidebarFilter(
 
   elements.forEach((el) => {
     if (isPlayerNode(el)) return;
-    if (isPlaylistPanelNode(el)) {
-      if (processedElements.has(el)) return;
-      const meta = extractMetadata(el);
-      if (!meta.title && !meta.channel && !meta.ariaLabel) {
-        if (!el.hasAttribute('data-learnyt-hidden')) {
-          el.setAttribute('data-learnyt-hidden', 'false');
-        }
-        return;
-      }
-      markAsProcessed(el);
-      const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
-      if (hide) {
-        hideElement(el as HTMLElement, onHide);
-      } else {
-        showElement(el as HTMLElement, onShow);
-      }
-      return;
-    }
+    // Strict isolation: Never modify, filter, or hide the active playlist queue
+    if (isPlaylistPanelNode(el)) return;
     if (processedElements.has(el)) return;
 
     // Hide Shorts shelves in the sidebar
@@ -68,7 +52,10 @@ export function applySidebarFilter(
     const meta = extractMetadata(el);
     if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
-    if (!meta.title && !meta.channel && !meta.ariaLabel) return;
+    if (!meta.title && !meta.channel && !meta.ariaLabel) {
+      releaseSkeleton(el as HTMLElement);
+      return;
+    }
 
     markAsProcessed(el);
 
