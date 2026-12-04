@@ -25,6 +25,7 @@ import examPrep        from './education/exam-prep';
 import engineering     from './education/engineering';
 import science         from './education/science';
 import humanities      from './education/humanities';
+import physics         from './education/physics';
 
 // --- Entertainment Modules ---
 import gaming          from './entertainment/gaming';
@@ -37,7 +38,7 @@ import clickbait       from './entertainment/clickbait';
 const ALL_MODULES: TaxonomyCategoryModule[] = [
   // Education
   generalEdu, computerScience, programming, aiMl, mathematics, cybersecurity,
-  cloudDevops, finance, examPrep, engineering, science, humanities,
+  cloudDevops, finance, examPrep, engineering, science, humanities, physics,
   // Entertainment
   gaming, music, vlogs, movies, sports, clickbait,
 ];
