@@ -19,19 +19,75 @@ let localHiddenCount = 0;
 let localShownCount = 0;
 let hidesSinceLastFlush = 0;
 
+async function fetchContextWithRetry(maxRetries = 2, delayMs = 100): Promise<{ tabId?: number; pageUrl?: string } | null> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      if (!chrome.runtime?.id) return null;
+      const res = await new Promise<any>((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(null);
+          }
+        }, 300);
+
+        chrome.runtime.sendMessage({ type: 'GET_CONTEXT' }, (response) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            if (chrome.runtime.lastError) {
+              resolve(null);
+            } else {
+              resolve(response);
+            }
+          }
+        });
+      });
+      if (res?.tabId) return res;
+    } catch {
+      return null;
+    }
+    if (attempt < maxRetries) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  return null;
+}
+
 async function init() {
-  document.documentElement.dataset.extensionId = chrome.runtime.id;
+  try {
+    if (chrome.runtime?.id) {
+      document.documentElement.dataset.extensionId = chrome.runtime.id;
+    }
+  } catch {}
 
-  const result = await chrome.runtime.sendMessage({ type: 'GET_CONTEXT' });
-  if (!result || !result.tabId) return;
-  currentTabId = result.tabId;
+  // Attempt to retrieve active tab context with bounded retry
+  const result = await fetchContextWithRetry();
+  if (result?.tabId) {
+    currentTabId = result.tabId;
+  }
 
-  const prefsData = await chrome.storage.local.get('focustube_prefs');
+  // Safe Fallback: Proceed with local storage initialization even if GET_CONTEXT
+  // failed or background worker had a cold start. Always-On and global session
+  // protection must remain functional without hard dependencies on tab messaging.
+  let prefsData: Record<string, any> = {};
+  try {
+    if (!chrome.runtime?.id) return;
+    prefsData = (await chrome.storage.local.get('focustube_prefs')) || {};
+  } catch {
+    return;
+  }
   currentPrefs = normalizePrefs(prefsData.focustube_prefs as UserPrefs | undefined);
 
-  const sessionKey = `session_${currentTabId}`;
-  const sessionData = await chrome.storage.local.get([sessionKey, 'active_session']);
-  currentSession = (sessionData[sessionKey] as SessionState) || (sessionData['active_session'] as SessionState) || {
+  const sessionKeys = currentTabId ? [`session_${currentTabId}`, 'active_session'] : ['active_session'];
+  let sessionData: Record<string, any> = {};
+  try {
+    sessionData = (await chrome.storage.local.get(sessionKeys)) || {};
+  } catch {}
+
+  const tabSession = currentTabId ? sessionData[`session_${currentTabId}`] : null;
+  currentSession = (tabSession as SessionState) || (sessionData['active_session'] as SessionState) || {
     status: 'inactive',
     topic: '',
     keywords: [],
@@ -42,37 +98,41 @@ async function init() {
   };
 
   // Listen for storage changes (session start/end, prefs changes)
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
 
-    if (changes.focustube_prefs) {
-      currentPrefs = normalizePrefs(changes.focustube_prefs.newValue as UserPrefs | undefined);
-      invalidateCache(true);
-      clearWatchPlayerCache();
-      clearAllProcessedFlags();
-      onFilterStateChange();
-    }
-
-    if (changes[`session_${currentTabId}`] || changes.active_session) {
-      const sessionKey = `session_${currentTabId}`;
-      chrome.storage.local.get([sessionKey, 'active_session'], (sessionData) => {
-        const sess = (sessionData[sessionKey] as SessionState) || (sessionData['active_session'] as SessionState);
-        currentSession = sess || {
-          status: 'inactive',
-          topic: '',
-          keywords: [],
-          startTime: 0,
-          pausedDuration: 0,
-          hiddenCount: 0,
-          shownCount: 0,
-        };
+      if (changes.focustube_prefs) {
+        currentPrefs = normalizePrefs(changes.focustube_prefs.newValue as UserPrefs | undefined);
         invalidateCache(true);
         clearWatchPlayerCache();
         clearAllProcessedFlags();
         onFilterStateChange();
-      });
-    }
-  });
+      }
+
+      const sessionKey = currentTabId ? `session_${currentTabId}` : null;
+      if ((sessionKey && changes[sessionKey]) || changes.active_session) {
+        const keysToFetch = sessionKey ? [sessionKey, 'active_session'] : ['active_session'];
+        chrome.storage.local.get(keysToFetch, (sData) => {
+          if (chrome.runtime.lastError) return;
+          const sess = (sessionKey ? (sData[sessionKey] as SessionState) : null) || (sData['active_session'] as SessionState);
+          currentSession = sess || {
+            status: 'inactive',
+            topic: '',
+            keywords: [],
+            startTime: 0,
+            pausedDuration: 0,
+            hiddenCount: 0,
+            shownCount: 0,
+          };
+          invalidateCache(true);
+          clearWatchPlayerCache();
+          clearAllProcessedFlags();
+          onFilterStateChange();
+        });
+      }
+    });
+  } catch {}
 
   setStatsCallbacks(
     () => {
@@ -113,14 +173,23 @@ function setupFlushListeners(): void {
 }
 
 function flushStats(): void {
-  if (hidesSinceLastFlush > 0 && currentTabId && isFilterActive()) {
-    chrome.runtime.sendMessage({
-      type: 'SESSION_FLUSH_STATS',
-      tabId: currentTabId,
-      hiddenCount: localHiddenCount,
-      shownCount: localShownCount,
-    });
-    hidesSinceLastFlush = 0;
+  try {
+    if (hidesSinceLastFlush > 0 && currentTabId && isFilterActive() && chrome.runtime?.id) {
+      chrome.runtime.sendMessage(
+        {
+          type: 'SESSION_FLUSH_STATS',
+          tabId: currentTabId,
+          hiddenCount: localHiddenCount,
+          shownCount: localShownCount,
+        },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
+      hidesSinceLastFlush = 0;
+    }
+  } catch {
+    // Context invalidated on extension reload
   }
 }
 
@@ -245,4 +314,11 @@ function getKeywords(): string[] {
   return [];
 }
 
-init();
+if ((window as any).__learnyt_content_script_loaded__) {
+  // Already initialized in this document context — skip duplicate execution
+} else {
+  (window as any).__learnyt_content_script_loaded__ = true;
+  init().catch((err) => {
+    console.error('[LearnYT] Init error:', err);
+  });
+}
