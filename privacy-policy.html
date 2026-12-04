@@ -17,7 +17,8 @@
     h1 { color: #1a202c; }
     h2 { color: #2d3748; margin-top: 2rem; }
     p { margin-bottom: 1rem; }
-    ul { margin-bottom: 1rem; }
+    ul { margin-bottom: 1rem; padding-left: 1.5rem; }
+    li { margin-bottom: 0.5rem; }
     .container {
       background: #fff;
       padding: 2rem;
@@ -31,37 +32,47 @@
     <h1>Privacy Policy for LearnYT</h1>
     <p><strong>Effective Date:</strong> December 4, 2026</p>
 
-    <p>LearnYT (v1.2.0) is designed to help you focus on educational content on YouTube while keeping all of your settings, study topics, and activity strictly on your own device.</p>
+    <p>LearnYT is designed to help you focus on educational content on YouTube while keeping your settings, learning preferences, and focus activity on your device.</p>
 
     <h2>1. Data Collection and Local Storage</h2>
-    <p><strong>LearnYT does not transmit user data to remote servers, cloud databases, or third-party analytics or tracking services.</strong></p>
     <ul>
-      <li>Focus session history, session duration, study topics, custom keywords, career path selections, filtering preferences, and local filtering statistics are stored <strong>locally on your device</strong> using Chrome's <code>chrome.storage.local</code> API.</li>
-      <li>Optional CSV history exports are generated locally in your browser on your device and are never uploaded or transmitted externally.</li>
-      <li>LearnYT does <strong>not</strong> collect, sell, rent, or transfer personal or usage data to third parties.</li>
+      <li>LearnYT uses a local-first architecture and does not require a cloud backend for core filtering.</li>
+      <li>Focus history, filtering statistics, usage analytics, study topics, custom keywords, and career-path preferences are stored locally in your browser using Chrome local storage (<code>chrome.storage.local</code>).</li>
+      <li>LearnYT does not send your focus history, preferences, or analytics to external servers or third-party tracking services.</li>
     </ul>
 
-    <h2>2. Local YouTube Content Evaluation &amp; Browsing History</h2>
-    <p>LearnYT does <strong>not</strong> track or collect your general browser history. The extension runs solely on YouTube (<code>youtube.com</code>) and evaluates visible YouTube page metadata locally in your browser—such as video titles, channel names, descriptions, categories, and accessible labels—to hide distractions, block YouTube Shorts, and keep educational content accessible.</p>
-
-    <h2>3. Keyword &amp; Topic Processing</h2>
-    <p>Study topics, career paths, and custom keywords you configure are processed and stored locally within the extension on your device. Keyword expansion uses bundled local extension data and is never sent to any external API or server.</p>
-
-    <h2>4. Extension Permissions</h2>
+    <h2>2. Content Evaluation and Browsing Activity</h2>
     <ul>
-      <li><strong><code>storage</code></strong>: Stores your study preferences, active focus sessions, and local analytics on your device.</li>
-      <li><strong><code>tabs</code> &amp; <code>activeTab</code></strong>: Syncs active focus sessions across open YouTube tabs, opens the local LearnYT dashboard, and cleans up per-tab session state when tabs are closed.</li>
+      <li>LearnYT operates on YouTube pages (such as Homepage, Search results, Sidebar, Shorts, Playlists, and Watch pages) to evaluate video details—including titles, descriptions, metadata, and educational/entertainment indicators—locally on your device.</li>
+      <li>This local classification determines whether content should be allowed, blocked, or treated as uncertain while preserving educational video playback.</li>
+      <li>LearnYT does not track your general web browsing history across unrelated websites.</li>
+    </ul>
+
+    <h2>3. Topics, Keywords, and Exported Data</h2>
+    <ul>
+      <li>Career paths (such as AI/ML, Data Science, Java Full Stack, Cyber Security, DevOps, and UI/UX), custom keywords, and focus mode settings are processed locally within the extension to tailor filtering.</li>
+      <li>Any CSV exports of your focus or filtering history are generated locally from your stored data rather than transmitted to external servers.</li>
+    </ul>
+
+    <h2>4. Third-Party Services</h2>
+    <ul>
+      <li>Core classification and filtering run locally inside the extension without relying on external cloud processing or third-party ad/analytics trackers.</li>
+    </ul>
+
+    <h2>5. Extension Permissions</h2>
+    <ul>
+      <li><strong><code>storage</code></strong>: Persists your study preferences, active focus sessions, and local analytics in <code>chrome.storage.local</code>.</li>
+      <li><strong><code>tabs</code> &amp; <code>activeTab</code></strong>: Syncs active focus sessions across open YouTube tabs, opens the local LearnYT dashboard, and cleans up per-tab session keys when tabs close.</li>
       <li><strong>Host access (<code>*://*.youtube.com/*</code>)</strong>: Required solely to run local content-filtering scripts on YouTube pages.</li>
     </ul>
 
-    <h2>5. Third-Party Services</h2>
-    <p>LearnYT does not integrate with remote analytics services, advertising networks, third-party tracking SDKs, or external classification servers.</p>
+    <h2>6. Changes to This Policy</h2>
+    <ul>
+      <li>We may update this privacy policy as LearnYT evolves. Any updates will be reflected here with a revised Effective Date.</li>
+    </ul>
 
-    <h2>6. Changes to This Privacy Policy</h2>
-    <p>We may update this Privacy Policy from time to time. Because LearnYT does not collect contact information, we cannot notify you individually of changes, but any updates will be reflected in this document with an updated Effective Date.</p>
-
-    <h2>7. Contact Us</h2>
-    <p>If you have any questions about this Privacy Policy, please open an issue on GitHub (<a href="https://github.com/haripri0109r/learn_yt" target="_blank" rel="noopener noreferrer">https://github.com/haripri0109r/learn_yt</a>) or contact the developer via the Chrome Web Store support tab.</p>
+    <h2>7. Contact</h2>
+    <p>For questions about this privacy policy, please open an issue on GitHub (<a href="https://github.com/haripri0109r/learn_yt" target="_blank" rel="noopener noreferrer">https://github.com/haripri0109r/learn_yt</a>) or contact the developer via the Chrome Web Store support tab.</p>
   </div>
 </body>
 </html>
