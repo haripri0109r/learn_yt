@@ -23,7 +23,7 @@ import { PageType, UserPrefs } from '../types';
 import { applyHomepageFilter } from './filters/homepage';
 import { applySearchFilter } from './filters/search';
 import { applySidebarFilter } from './filters/sidebar';
-import { applyShortsFilter, restoreShorts } from './filters/shorts';
+import { applyShortsFilter, restoreShorts, hideShortsNavFromDOM } from './filters/shorts';
 import { applyRouteBlocker, removeRouteBlocker } from './filters/route-blocker';
 import { applyChannelFilter, removeChannelBlocker } from './filters/channel';
 import {
@@ -35,6 +35,7 @@ import {
 } from './filters/watch-player';
 import { applyNotificationsFilter } from './filters/notifications';
 import { applyPlaylistFilter } from './filters/playlist';
+import { applySubscriptionsGuideFilter } from './filters/subscriptions';
 import {
   extractMetadata,
   processedElements,
@@ -194,6 +195,7 @@ export function setupObserver(
   // 3. Shorts Handling (classify active reel & observe reel scrolls)
   if (pageType === 'shorts') {
     if (prefs.filterShorts !== false) {
+      hideShortsNavFromDOM();
       applyShortsFilter(topic, prefs.defaultTopic, keywords, prefs.strictMode);
       currentObserver = new MutationObserver(() => {
         debouncedWithMaxWait(() => {
@@ -324,6 +326,7 @@ function processFilters(
     }
   } else if (pageType === 'watch') {
     applyWatchPlayerFilter(keywords, topic, prefs);
+    setupWatchPlayerObserver(keywords, topic, prefs);
     if (prefs.filterSidebar !== false) {
       applySidebarFilter(keywords, onHideCallback, onShowCallback, prefs);
     }
@@ -343,6 +346,12 @@ function processFilters(
 
   // Always apply notifications filter globally (regardless of page type)
   applyNotificationsFilter(keywords, onHideCallback, onShowCallback, prefs);
+
+  // Always filter subscriptions channel guide and drawer globally
+  applySubscriptionsGuideFilter(keywords, prefs);
+
+  // Always sweep Shorts nav button from sidebar (CSS handles most cases; JS catches Shadow DOM)
+  hideShortsNavFromDOM();
 }
 
 // ---------------------------------------------------------------------------
