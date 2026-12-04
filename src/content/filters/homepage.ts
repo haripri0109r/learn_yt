@@ -180,8 +180,12 @@ export function applyHomepageFilter(
       if (el.id === 'ft-learning-header' || el.id === 'ft-homepage-fallback') return;
       if (isPlayerNode(el)) return;
 
-      // Skip if already processed (WeakSet check)
-      if (processedElements.has(el)) return;
+      // Skip elements already hidden by a parent shelf
+      if (el.closest('[data-learnyt-hidden="true"]')) {
+        el.setAttribute('data-learnyt-hidden', 'true');
+        markAsProcessed(el);
+        return;
+      }
 
       // --- Shorts shelf detection — hide whole section immediately ---
       if (filterShorts && (isShortsShelf(el) || isShortsItem(el))) {
@@ -195,13 +199,14 @@ export function applyHomepageFilter(
         markAsProcessed(el);
         const innerVideos = el.querySelectorAll('ytd-video-renderer, yt-lockup-view-model');
         innerVideos.forEach((innerEl) => {
-          if (processedElements.has(innerEl)) return;
-          const meta = extractMetadata(innerEl);
-          if (meta.isSkeleton) { releaseSkeleton(innerEl as HTMLElement); return; }
-          if (!meta.title && !meta.channel && !meta.ariaLabel) return;
-          markAsProcessed(innerEl);
+          const innerMeta = extractMetadata(innerEl);
+          if (innerMeta.isSkeleton) { releaseSkeleton(innerEl as HTMLElement); return; }
+          if (!innerMeta.title && !innerMeta.channel && !innerMeta.ariaLabel) return;
+          const innerKey = `${innerMeta.title}::${innerMeta.href || innerMeta.videoId || ''}`;
+          if (processedElements.has(innerEl) && innerEl.getAttribute('data-learnyt-key') === innerKey) return;
+          markAsProcessed(innerEl, innerKey);
           foundAny = true;
-          const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
+          const hide = shouldHide(innerMeta.title, innerMeta.channel, innerMeta.ariaLabel, keywords, strictMode, innerMeta.description);
           if (hide) {
             hideElement(innerEl as HTMLElement, onHide);
             // Also visually collapse the section wrapper
@@ -226,8 +231,13 @@ export function applyHomepageFilter(
         return;
       }
 
-      // Mark as processed NOW
-      markAsProcessed(el);
+      const videoKey = `${meta.title}::${meta.href || meta.videoId || ''}`;
+
+      // Stale caching check: if already processed and key (title + href) has not changed, skip
+      if (processedElements.has(el) && el.getAttribute('data-learnyt-key') === videoKey) return;
+
+      // Mark as processed with composite key
+      markAsProcessed(el, videoKey);
 
       foundAny = true;
       const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
