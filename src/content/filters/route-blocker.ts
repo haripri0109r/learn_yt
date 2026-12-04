@@ -52,7 +52,7 @@ export function applyRouteBlocker(pageType: PageType, topic: string, defaultTopi
       gap: 16px;
     `;
 
-    const searchTopic = topic?.trim() || defaultTopic?.trim() || '';
+    const searchTopic = (topic || defaultTopic || '').trim();
     const capitalizedRoute = pageType.charAt(0).toUpperCase() + pageType.slice(1);
 
     blocker.innerHTML = `
@@ -61,8 +61,9 @@ export function applyRouteBlocker(pageType: PageType, topic: string, defaultTopi
         ${escapeHtml(capitalizedRoute)} is blocked
       </h2>
       <p style="color: #aaa; font-size: 16px; text-align: center; max-width: 400px; margin: 0;">
-        This section is disabled during Focus Mode.<br/>
-        ${searchTopic ? `Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.` : ''}
+        ${searchTopic
+          ? `This section is disabled during Focus Mode.<br/>Stay focused on <strong style="color: #3ea6ff;">${escapeHtml(searchTopic)}</strong>.`
+          : 'This section is disabled by LearnYT Always-On Protection.'}
       </p>
       <div style="display: flex; gap: 12px; margin-top: 8px;">
         <a href="/" style="

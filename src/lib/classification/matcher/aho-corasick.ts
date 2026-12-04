@@ -108,16 +108,21 @@ export class AhoCorasick {
         const end = i + 1;
         
         // Word boundary validation on the left (only if first char is alphanumeric)
-        if (entry.keyword.length > 0 && /\w/.test(entry.keyword[0])) {
-          if (start > 0 && /\w/.test(text[start - 1])) {
+        if (entry.keyword.length > 0 && /[a-zA-Z0-9]/.test(entry.keyword[0])) {
+          if (start > 0 && /[a-zA-Z0-9]/.test(text[start - 1])) {
             continue; // Skip: not a word boundary on the left
           }
         }
         
         // Word boundary validation on the right (only if last char is alphanumeric)
-        if (entry.keyword.length > 0 && /\w/.test(entry.keyword[entry.keyword.length - 1])) {
-          if (end < text.length && /\w/.test(text[end])) {
-            continue; // Skip: not a word boundary on the right
+        if (entry.keyword.length > 0 && /[a-zA-Z0-9]/.test(entry.keyword[entry.keyword.length - 1])) {
+          if (end < text.length && /[a-zA-Z0-9]/.test(text[end])) {
+            const isPluralS = !entry.keyword.endsWith('s') &&
+                              text[end].toLowerCase() === 's' &&
+                              (end + 1 >= text.length || !/[a-zA-Z0-9]/.test(text[end + 1]));
+            if (!isPluralS) {
+              continue; // Skip: not a word boundary on the right
+            }
           }
         }
 

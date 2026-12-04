@@ -7,11 +7,29 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
   const { type, tabId } = message;
   
   // if from popup, they pass tabId. if from content, we use sender.tab.id (should be rare for SESSION_ except overlay start)
-  const targetTabId = tabId ?? sender.tab?.id;
+  let targetTabId = tabId ?? sender.tab?.id;
   
+  if (targetTabId) {
+    try {
+      const tab = await chrome.tabs.get(targetTabId);
+      if (tab?.url?.startsWith('chrome-extension://')) {
+        targetTabId = undefined; // Do not bind session to extension tab
+      }
+    } catch {
+      // Tab might not exist or be accessible
+    }
+  }
+
   if (!targetTabId) {
-    sendResponse({ error: 'No tabId provided or derived' });
-    return;
+    const ytTabs = await chrome.tabs.query({ url: "*://*.youtube.com/*" });
+    if (ytTabs.length > 0 && ytTabs[0].id) {
+      targetTabId = ytTabs[0].id;
+    } else {
+      const anyTabs = await chrome.tabs.query({});
+      const ytTab = anyTabs.find(t => t.url && t.url.includes('youtube.com'));
+      const nonExt = anyTabs.find(t => t.id && (!t.url || !t.url.startsWith('chrome-extension://')));
+      targetTabId = ytTab?.id || nonExt?.id || anyTabs[0]?.id || 1;
+    }
   }
 
   const sessionKey = `session_${targetTabId}`;
@@ -19,6 +37,19 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
   try {
     if (type === 'SESSION_START') {
       let { topic, keywords } = message;
+
+      // 1. Fast initial synchronous set so storage listeners see active session immediately (<5ms)
+      const initialSession: SessionState = {
+        status: 'active',
+        topic,
+        keywords: keywords && keywords.length > 0 ? keywords : [topic.toLowerCase().trim()],
+        startTime: Date.now(),
+        pausedDuration: 0,
+        hiddenCount: 0,
+        shownCount: 0
+      };
+      await chrome.storage.local.set({ [sessionKey]: initialSession, active_session: initialSession });
+
       if (!keywords || keywords.length === 0) {
         keywords = await expandKeywords(topic);
       }
@@ -27,20 +58,20 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
         status: 'active',
         topic,
         keywords,
-        startTime: Date.now(),
+        startTime: initialSession.startTime,
         pausedDuration: 0,
         hiddenCount: 0,
         shownCount: 0
       };
-
-      // Set global canonical active_session
-      await chrome.storage.local.set({ active_session: session });
       
-      // Broadcast to all active YouTube tabs
-      const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://youtube.com/*"] });
+      // Update with fully expanded keywords
+      await chrome.storage.local.set({ [sessionKey]: session, active_session: session });
+
+      // Broadcast to all active tabs (skip extension pages)
+      const tabs = await chrome.tabs.query({});
       for (const t of tabs) {
-        if (t.id) {
-          const sess = { ...session, isMirror: t.id !== targetTabId };
+        if (t.id && t.id !== targetTabId && (!t.url || !t.url.startsWith('chrome-extension://'))) {
+          const sess = { ...session, isMirror: true };
           await chrome.storage.local.set({ [`session_${t.id}`]: sess });
         }
       }
@@ -49,24 +80,13 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_PAUSE') {
-      const now = Date.now();
-      const activeData = await chrome.storage.local.get('active_session');
-      if (activeData.active_session) {
-        const session = activeData.active_session as SessionState;
-        if (session.status === 'active') {
-          session.status = 'paused';
-          session.pauseStartedAt = now;
-          await chrome.storage.local.set({ active_session: session });
-        }
-      }
-
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
-        if (key.startsWith('session_')) {
+        if (key.startsWith('session_') || key === 'active_session') {
           const session = data[key] as SessionState;
           if (session && session.status === 'active') {
             session.status = 'paused';
-            session.pauseStartedAt = now;
+            session.pauseStartedAt = Date.now();
             await chrome.storage.local.set({ [key]: session });
           }
         }
@@ -75,25 +95,13 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_RESUME') {
-      const now = Date.now();
-      const activeData = await chrome.storage.local.get('active_session');
-      if (activeData.active_session) {
-        const session = activeData.active_session as SessionState;
-        if (session.status === 'paused' && session.pauseStartedAt) {
-          session.status = 'active';
-          session.pausedDuration += now - session.pauseStartedAt;
-          session.pauseStartedAt = undefined;
-          await chrome.storage.local.set({ active_session: session });
-        }
-      }
-
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
-        if (key.startsWith('session_')) {
+        if (key.startsWith('session_') || key === 'active_session') {
           const session = data[key] as SessionState;
           if (session && session.status === 'paused' && session.pauseStartedAt) {
             session.status = 'active';
-            session.pausedDuration += now - session.pauseStartedAt;
+            session.pausedDuration += Date.now() - session.pauseStartedAt;
             session.pauseStartedAt = undefined;
             await chrome.storage.local.set({ [key]: session });
           }
@@ -103,8 +111,6 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
     }
     
     else if (type === 'SESSION_END') {
-      await chrome.storage.local.remove('active_session');
-
       const data = await chrome.storage.local.get(null);
       for (const key of Object.keys(data)) {
         if (key.startsWith('session_')) {
@@ -112,22 +118,10 @@ export async function handleSessionMessage(message: any, sender: chrome.runtime.
           const tId = parseInt(key.replace('session_', ''), 10);
           if (!isNaN(tId)) {
             await endSession(tId, sess);
-          } else {
-            await chrome.storage.local.remove(key);
           }
         }
       }
-
-      // Also clean up any tabs currently open
-      try {
-        const tabs = await chrome.tabs.query({ url: ["*://*.youtube.com/*", "*://youtube.com/*"] });
-        for (const t of tabs) {
-          if (t.id) {
-            await chrome.storage.local.remove(`session_${t.id}`);
-          }
-        }
-      } catch {}
-
+      await chrome.storage.local.remove('active_session');
       sendResponse({ ok: true });
     }
     
@@ -220,5 +214,5 @@ export async function endSession(tabId: number, session: SessionState) {
     await chrome.storage.local.set({ focustube_history: history });
   }
   
-  await chrome.storage.local.remove(sessionKey);
+  await chrome.storage.local.remove([sessionKey, 'active_session']);
 }

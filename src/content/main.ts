@@ -1,155 +1,93 @@
 import { PageType, SessionState, UserPrefs } from '../types';
+import { CAREER_PATH_PRESETS } from '../data/career-paths';
 import { setupSpaNavigator, getPageType } from './spa-navigator';
 import { restoreAllHiddenElements, clearAllProcessedFlags } from './restore';
 import { restoreShorts } from './filters/shorts';
 import { setupObserver, disconnectObserver, setStatsCallbacks, restoreAllGlobalBlockers, cancelPendingTasks } from './observer';
-import { resetProcessedElements } from './filters/utils';
 import { mountOverlay, unmountOverlay } from './overlay';
 import { removeLearningHeader } from './filters/homepage';
+import { normalizePrefs } from '../lib/storage';
+import { invalidateCache } from '../lib/classification';
+import { clearWatchPlayerCache } from './filters/watch-player';
 
 let currentTabId: number | null = null;
 let currentPrefs: UserPrefs | null = null;
 let currentSession: SessionState | null = null;
-
-export interface EffectiveProtectionState {
-  active: boolean;
-  mode: 'inactive' | 'session' | 'always-on';
-  topic: string;
-  keywords: string[];
-}
-
-/**
- * Returns the effective protection state — single source of truth for whether
- * filtering and Shorts blocking are active.
- *
- * Topic Precedence:
- * 1. Active Learning Session topic (session_${tabId} or active_session)
- * 2. Always-On defaultTopic
- * 3. Empty string '' (never invent generic 'learning' or substitute careerPath)
- */
-export function getEffectiveProtectionState(): EffectiveProtectionState {
-  if (currentSession?.status === 'paused') {
-    return {
-      active: false,
-      mode: 'inactive',
-      topic: '',
-      keywords: [],
-    };
-  }
-
-  if (currentSession?.status === 'active') {
-    const sessionTopic = currentSession.topic?.trim() || '';
-    const sessionKeywords = (currentSession.keywords || []).filter(k => k.trim().length > 0);
-    return {
-      active: true,
-      mode: 'session',
-      topic: sessionTopic,
-      keywords: sessionKeywords.length > 0 ? sessionKeywords : (sessionTopic ? [sessionTopic] : []),
-    };
-  }
-
-  if (currentPrefs?.alwaysOn) {
-    const defaultTopic = currentPrefs.defaultTopic?.trim() || '';
-    const customKeywords = (currentPrefs.defaultKeywords ?? []).filter((k) => k.trim().length > 0);
-
-    let topic = '';
-    let keywords: string[] = [];
-
-    if (defaultTopic) {
-      topic = defaultTopic;
-      keywords = customKeywords.length > 0
-        ? Array.from(new Set([defaultTopic, ...customKeywords]))
-        : [defaultTopic];
-    } else if (customKeywords.length > 0) {
-      topic = customKeywords[0];
-      keywords = Array.from(new Set(customKeywords));
-    }
-
-    return {
-      active: true,
-      mode: 'always-on',
-      topic,
-      keywords,
-    };
-  }
-
-  return {
-    active: false,
-    mode: 'inactive',
-    topic: '',
-    keywords: [],
-  };
-}
 
 // Stats tracking
 let localHiddenCount = 0;
 let localShownCount = 0;
 let hidesSinceLastFlush = 0;
 
-let lastStateKey = '';
+async function fetchContextWithRetry(maxRetries = 2, delayMs = 100): Promise<{ tabId?: number; pageUrl?: string } | null> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      if (!chrome.runtime?.id) return null;
+      const res = await new Promise<any>((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve(null);
+          }
+        }, 300);
+
+        chrome.runtime.sendMessage({ type: 'GET_CONTEXT' }, (response) => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            if (chrome.runtime.lastError) {
+              resolve(null);
+            } else {
+              resolve(response);
+            }
+          }
+        });
+      });
+      if (res?.tabId) return res;
+    } catch {
+      return null;
+    }
+    if (attempt < maxRetries) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  return null;
+}
 
 async function init() {
-  document.documentElement.dataset.extensionId = chrome.runtime.id;
-
   try {
-    const result = await chrome.runtime.sendMessage({ type: 'GET_CONTEXT' });
-    if (result && result.tabId) {
-      currentTabId = result.tabId;
+    if (chrome.runtime?.id) {
+      document.documentElement.dataset.extensionId = chrome.runtime.id;
     }
+  } catch {}
+
+  // Attempt to retrieve active tab context with bounded retry
+  const result = await fetchContextWithRetry();
+  if (result?.tabId) {
+    currentTabId = result.tabId;
+  }
+
+  // Safe Fallback: Proceed with local storage initialization even if GET_CONTEXT
+  // failed or background worker had a cold start. Always-On and global session
+  // protection must remain functional without hard dependencies on tab messaging.
+  let prefsData: Record<string, any> = {};
+  try {
+    if (!chrome.runtime?.id) return;
+    prefsData = (await chrome.storage.local.get('focustube_prefs')) || {};
   } catch {
-    // Non-fatal if background worker is starting up
+    return;
   }
+  currentPrefs = normalizePrefs(prefsData.focustube_prefs as UserPrefs | undefined);
 
-  const prefsData = await chrome.storage.local.get('focustube_prefs');
-  let p = prefsData.focustube_prefs as UserPrefs | undefined;
-  if (p) {
-    p.defaultKeywords = p.defaultKeywords ?? [];
-    if (p.alwaysOn === undefined) {
-      p.alwaysOn = true;
-      await chrome.storage.local.set({ focustube_prefs: p });
-    }
-    currentPrefs = p;
-  } else {
-    currentPrefs = {
-      alwaysOn: true,
-      defaultTopic: '',
-      defaultKeywords: [],
-      careerPath: null,
-      filterHome: true,
-      filterSearch: true,
-      filterSidebar: true,
-      filterShorts: true,
-      strictMode: false,
-    };
-    await chrome.storage.local.set({ focustube_prefs: currentPrefs });
-  }
+  const sessionKeys = currentTabId ? [`session_${currentTabId}`, 'active_session'] : ['active_session'];
+  let sessionData: Record<string, any> = {};
+  try {
+    sessionData = (await chrome.storage.local.get(sessionKeys)) || {};
+  } catch {}
 
-  const allData = await chrome.storage.local.get(null);
-  let resolvedSession: SessionState | null = null;
-  if (currentTabId && allData[`session_${currentTabId}`]) {
-    const s = allData[`session_${currentTabId}`] as SessionState;
-    if (s && (s.status === 'active' || s.status === 'paused')) {
-      resolvedSession = s;
-    }
-  }
-  if (!resolvedSession && allData.active_session) {
-    const s = allData.active_session as SessionState;
-    if (s && (s.status === 'active' || s.status === 'paused')) {
-      resolvedSession = s;
-    }
-  }
-  if (!resolvedSession) {
-    for (const k of Object.keys(allData)) {
-      if (k.startsWith('session_')) {
-        const s = allData[k] as SessionState;
-        if (s && (s.status === 'active' || s.status === 'paused')) {
-          resolvedSession = s;
-          break;
-        }
-      }
-    }
-  }
-  currentSession = resolvedSession || {
+  const tabSession = currentTabId ? sessionData[`session_${currentTabId}`] : null;
+  currentSession = (tabSession as SessionState) || (sessionData['active_session'] as SessionState) || {
     status: 'inactive',
     topic: '',
     keywords: [],
@@ -160,52 +98,25 @@ async function init() {
   };
 
   // Listen for storage changes (session start/end, prefs changes)
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
 
-    if (changes.focustube_prefs) {
-      const updatedPrefs = changes.focustube_prefs.newValue as UserPrefs;
-      if (updatedPrefs) updatedPrefs.defaultKeywords = updatedPrefs.defaultKeywords ?? [];
-      currentPrefs = updatedPrefs;
-      onFilterStateChange();
-    }
-
-    if (changes.active_session) {
-      const activeSess = changes.active_session.newValue as SessionState | undefined;
-      if (currentTabId && changes[`session_${currentTabId}`]) {
-        const tabSess = changes[`session_${currentTabId}`].newValue as SessionState | undefined;
-        currentSession = (tabSess && (tabSess.status === 'active' || tabSess.status === 'paused'))
-          ? tabSess
-          : ((activeSess && (activeSess.status === 'active' || activeSess.status === 'paused')) ? activeSess : {
-              status: 'inactive',
-              topic: '',
-              keywords: [],
-              startTime: 0,
-              pausedDuration: 0,
-              hiddenCount: 0,
-              shownCount: 0,
-            });
-      } else {
-        currentSession = (activeSess && (activeSess.status === 'active' || activeSess.status === 'paused')) ? activeSess : {
-          status: 'inactive',
-          topic: '',
-          keywords: [],
-          startTime: 0,
-          pausedDuration: 0,
-          hiddenCount: 0,
-          shownCount: 0,
-        };
+      if (changes.focustube_prefs) {
+        currentPrefs = normalizePrefs(changes.focustube_prefs.newValue as UserPrefs | undefined);
+        invalidateCache(true);
+        clearWatchPlayerCache();
+        clearAllProcessedFlags();
+        onFilterStateChange();
       }
-      onFilterStateChange(true);
-    } else if (currentTabId && changes[`session_${currentTabId}`]) {
-      const tabSess = changes[`session_${currentTabId}`].newValue as SessionState | undefined;
-      if (tabSess && (tabSess.status === 'active' || tabSess.status === 'paused')) {
-        currentSession = tabSess;
-        onFilterStateChange(true);
-      } else {
-        chrome.storage.local.get('active_session', (res) => {
-          const s = res.active_session as SessionState | undefined;
-          currentSession = (s && (s.status === 'active' || s.status === 'paused')) ? s : {
+
+      const sessionKey = currentTabId ? `session_${currentTabId}` : null;
+      if ((sessionKey && changes[sessionKey]) || changes.active_session) {
+        const keysToFetch = sessionKey ? [sessionKey, 'active_session'] : ['active_session'];
+        chrome.storage.local.get(keysToFetch, (sData) => {
+          if (chrome.runtime.lastError) return;
+          const sess = (sessionKey ? (sData[sessionKey] as SessionState) : null) || (sData['active_session'] as SessionState);
+          currentSession = sess || {
             status: 'inactive',
             topic: '',
             keywords: [],
@@ -214,11 +125,14 @@ async function init() {
             hiddenCount: 0,
             shownCount: 0,
           };
-          onFilterStateChange(true);
+          invalidateCache(true);
+          clearWatchPlayerCache();
+          clearAllProcessedFlags();
+          onFilterStateChange();
         });
       }
-    }
-  });
+    });
+  } catch {}
 
   setStatsCallbacks(
     () => {
@@ -235,6 +149,7 @@ async function init() {
 
   setupSpaNavigator(
     () => {
+      // Immediate cancellation and preemptive actions on navigation start
       if (isFilterActive()) {
         cancelPendingTasks();
       }
@@ -258,50 +173,49 @@ function setupFlushListeners(): void {
 }
 
 function flushStats(): void {
-  if (hidesSinceLastFlush > 0 && currentTabId && isFilterActive()) {
-    chrome.runtime.sendMessage({
-      type: 'SESSION_FLUSH_STATS',
-      tabId: currentTabId,
-      hiddenCount: localHiddenCount,
-      shownCount: localShownCount,
-    });
-    hidesSinceLastFlush = 0;
+  try {
+    if (hidesSinceLastFlush > 0 && currentTabId && isFilterActive() && chrome.runtime?.id) {
+      chrome.runtime.sendMessage(
+        {
+          type: 'SESSION_FLUSH_STATS',
+          tabId: currentTabId,
+          hiddenCount: localHiddenCount,
+          shownCount: localShownCount,
+        },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
+      hidesSinceLastFlush = 0;
+    }
+  } catch {
+    // Context invalidated on extension reload
   }
 }
 
 function isFilterActive(): boolean {
-  return getEffectiveProtectionState().active;
+  if (currentSession?.status === 'active') return true;
+  if (currentSession?.status === 'paused') return false;
+  if (currentPrefs?.alwaysOn) return true;
+  return false;
 }
 
-async function onFilterStateChange(force = false): Promise<void> {
-  const protection = getEffectiveProtectionState();
+async function onFilterStateChange(): Promise<void> {
+  const active = isFilterActive();
   const pageType = getPageType(window.location.pathname);
-  document.documentElement.dataset.learnytPage = pageType;
-  const stateKey = `${protection.mode}:${protection.active}:${pageType}:${protection.topic}:${protection.keywords.join(',')}`;
 
-  if (!force && stateKey === lastStateKey) {
-    return;
-  }
-  lastStateKey = stateKey;
-
-  if (protection.active) {
+  if (active) {
     unmountOverlay();
     removePreloadCss();
     injectGlobalBlockerCss();
-    resetProcessedElements();
 
     if (currentPrefs) {
-      setupObserver(
-        pageType,
-        protection.keywords,
-        protection.topic,
-        currentPrefs,
-        protection.mode === 'session'
-      );
+      const isSession = currentSession?.status === 'active';
+      const topic = isSession ? currentSession.topic : (currentPrefs.defaultTopic || '');
+      setupObserver(pageType, getKeywords(), topic, currentPrefs, isSession);
     }
   } else {
     disconnectObserver();
-    resetProcessedElements();
     restoreAllHiddenElements();
     restoreShorts();
     restoreAllGlobalBlockers();
@@ -320,7 +234,7 @@ async function onFilterStateChange(force = false): Promise<void> {
 
 function onNavigation(pageType: PageType): void {
   clearAllProcessedFlags();
-  onFilterStateChange(true);
+  onFilterStateChange();
 }
 
 function removePreloadCss(): void {
@@ -333,8 +247,6 @@ function injectGlobalBlockerCss(): void {
   const style = document.createElement('style');
   style.id = 'learnyt-global-css';
   style.textContent = `
-    /* Hide end-screen video recommendations */
-    .ytp-endscreen-content { display: none !important; }
     /* Hide the miniplayer if it tries to pop up */
     ytd-miniplayer { display: none !important; }
     
@@ -346,30 +258,14 @@ function injectGlobalBlockerCss(): void {
       display: none !important;
     }
 
-    /* Hide Shorts player container on /shorts routes */
-    html[data-learnyt-page="shorts"] ytd-shorts,
-    html[data-learnyt-page="shorts"] ytd-reel-video-renderer {
-      display: none !important;
-    }
-
-    /* Hide Shorts shelves across all feeds */
-    ytd-reel-shelf-renderer,
-    grid-shelf-view-model:has(ytm-shorts-lockup-view-model),
-    grid-shelf-view-model:has(ytm-shorts-lockup-view-model-v2),
-    grid-shelf-view-model:has(a[href*="/shorts/"]),
-    ytd-rich-shelf-renderer:has(ytd-reel-item-renderer),
-    ytd-shelf-renderer:has(ytd-reel-item-renderer),
-    ytd-rich-section-renderer:has(ytd-reel-item-renderer),
-    ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model),
-    ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model-v2),
-    ytm-shorts-lockup-view-model,
-    ytm-shorts-lockup-view-model-v2 {
-      display: none !important;
-    }
-
     /* Fix ytd-browse overflow: hidden breaking sticky positioning */
     ytd-browse {
       overflow: visible !important;
+    }
+
+    /* Hidden element enforcement: guarantee elements marked hidden are never displayed */
+    [data-learnyt-hidden="true"] {
+      display: none !important;
     }
 
     /* Global Anti-Flicker: Hide any video/short that hasn't been processed by LearnYT yet */
@@ -379,9 +275,21 @@ function injectGlobalBlockerCss(): void {
     ytd-compact-video-renderer:not([data-learnyt-hidden]),
     ytd-reel-item-renderer:not([data-learnyt-hidden]),
     yt-lockup-view-model:not([data-learnyt-hidden]),
-    ytd-channel-renderer:not([data-learnyt-hidden]) {
+    ytd-channel-renderer:not([data-learnyt-hidden]),
+    ytd-post-renderer:not([data-learnyt-hidden]) {
       opacity: 0 !important;
       pointer-events: none !important;
+    }
+
+    /* Playlist panel items represent the playback queue — ensure always visible & interactive */
+    #playlist yt-lockup-view-model,
+    #playlist ytd-compact-video-renderer,
+    #playlist ytd-playlist-panel-video-renderer,
+    ytd-playlist-panel-renderer yt-lockup-view-model,
+    ytd-playlist-panel-renderer ytd-compact-video-renderer,
+    ytd-playlist-panel-renderer ytd-playlist-panel-video-renderer {
+      opacity: 1 !important;
+      pointer-events: auto !important;
     }
   `;
   document.documentElement.appendChild(style);
@@ -392,4 +300,25 @@ function removeGlobalBlockerCss(): void {
   if (el) el.remove();
 }
 
-init();
+function getKeywords(): string[] {
+  const careerKeywords = currentPrefs?.careerPath
+    ? (CAREER_PATH_PRESETS[currentPrefs.careerPath] || [])
+    : [];
+
+  if (currentSession?.status === 'active') {
+    return Array.from(new Set([...currentSession.keywords, ...careerKeywords]));
+  }
+  if (currentPrefs?.alwaysOn) {
+    return Array.from(new Set([...(currentPrefs.defaultKeywords ?? []), ...careerKeywords]));
+  }
+  return [];
+}
+
+if ((window as any).__learnyt_content_script_loaded__) {
+  // Already initialized in this document context — skip duplicate execution
+} else {
+  (window as any).__learnyt_content_script_loaded__ = true;
+  init().catch((err) => {
+    console.error('[LearnYT] Init error:', err);
+  });
+}

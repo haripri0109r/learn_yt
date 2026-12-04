@@ -8,20 +8,34 @@ export async function getSession(tabId: number): Promise<SessionState | null> {
   return (data[key] as SessionState) || null;
 }
 
+export const DEFAULT_PREFS: UserPrefs = {
+  alwaysOn: false,
+  defaultTopic: '',
+  defaultKeywords: [],
+  careerPath: null,
+  filterHome: true,
+  filterSearch: true,
+  filterSidebar: true,
+  filterShorts: true,
+  strictMode: false,
+};
+
+export function normalizePrefs(p?: Partial<UserPrefs> | null): UserPrefs {
+  return {
+    ...DEFAULT_PREFS,
+    ...(p || {}),
+    defaultKeywords: p?.defaultKeywords ?? [],
+    filterHome: p?.filterHome ?? true,
+    filterSearch: p?.filterSearch ?? true,
+    filterSidebar: p?.filterSidebar ?? true,
+    filterShorts: p?.filterShorts ?? true,
+  };
+}
+
 export async function getPrefs(): Promise<UserPrefs> {
   // 'focustube_prefs' is preserved for backward compatibility
   const data = await chrome.storage.local.get('focustube_prefs');
-  return (data.focustube_prefs as UserPrefs) || {
-    alwaysOn: true,
-    defaultTopic: '',
-    defaultKeywords: [],
-    careerPath: null,
-    filterHome: true,
-    filterSearch: true,
-    filterSidebar: true,
-    filterShorts: true,
-    strictMode: false,
-  };
+  return normalizePrefs(data.focustube_prefs as UserPrefs | undefined);
 }
 
 export async function getAnalytics(): Promise<AnalyticsData> {

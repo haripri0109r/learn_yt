@@ -13,6 +13,7 @@ import { AhoCorasick } from '../matcher/aho-corasick';
 import { TAXONOMY_VERSION } from './manifest';
 
 // --- Education Modules ---
+import generalEdu       from './education/general';
 import computerScience from './education/computer-science';
 import programming     from './education/programming';
 import aiMl           from './education/ai-ml';
@@ -24,6 +25,7 @@ import examPrep        from './education/exam-prep';
 import engineering     from './education/engineering';
 import science         from './education/science';
 import humanities      from './education/humanities';
+import physics         from './education/physics';
 
 // --- Entertainment Modules ---
 import gaming          from './entertainment/gaming';
@@ -35,8 +37,8 @@ import clickbait       from './entertainment/clickbait';
 
 const ALL_MODULES: TaxonomyCategoryModule[] = [
   // Education
-  computerScience, programming, aiMl, mathematics, cybersecurity,
-  cloudDevops, finance, examPrep, engineering, science, humanities,
+  generalEdu, computerScience, programming, aiMl, mathematics, cybersecurity,
+  cloudDevops, finance, examPrep, engineering, science, humanities, physics,
   // Entertainment
   gaming, music, vlogs, movies, sports, clickbait,
 ];

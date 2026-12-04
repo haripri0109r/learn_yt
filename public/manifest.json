@@ -1,46 +1,21 @@
 {
   "manifest_version": 3,
   "name": "LearnYT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Tune YouTube around your learning topic with local-first focus tools and filtering.",
   "minimum_chrome_version": "116",
-  "permissions": [
-    "storage",
-    "activeTab",
-    "tabs"
-  ],
-  "host_permissions": [
-    "*://*.youtube.com/*"
-  ],
+  "permissions": ["storage", "activeTab", "tabs"],
+  "host_permissions": ["*://*.youtube.com/*"],
   "content_scripts": [
     {
-      "matches": [
-        "*://*.youtube.com/*"
-      ],
-      "js": [
-        "loader-css.js"
-      ],
+      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
+      "js": ["content/css-injector.js"],
       "run_at": "document_start"
     },
     {
-      "matches": [
-        "*://*.youtube.com/*"
-      ],
-      "js": [
-        "loader-main.js"
-      ],
+      "matches": ["*://*.youtube.com/*", "*://youtube.com/*"],
+      "js": ["content/main.js"],
       "run_at": "document_idle"
-    }
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "content/*.js",
-        "assets/*.js"
-      ],
-      "matches": [
-        "*://*.youtube.com/*"
-      ]
     }
   ],
   "background": {
@@ -49,13 +24,7 @@
   },
   "action": {
     "default_popup": "index.html",
-    "default_title": "LearnYT",
-    "default_icon": {
-      "16": "icons/icon16.png",
-      "32": "icons/icon32.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
-    }
+    "default_title": "LearnYT"
   },
   "options_ui": {
     "page": "options.html",
@@ -63,7 +32,6 @@
   },
   "icons": {
     "16": "icons/icon16.png",
-    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   }

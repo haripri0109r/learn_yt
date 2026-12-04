@@ -173,11 +173,9 @@ export const ENTERTAINMENT_KEYWORDS: readonly string[] = [
   'subscribers', 'fans', '1 million', '10 million', '100 million',
   'collab', 'collaboration video',
 
-  // Celebs & Influencers
-  'mrbeast', 'pewdiepie', 'markiplier', 'jacksepticeye',
-  'dude perfect', 'sidemen', 'vj siddhu', 'ashwin kumar',
-  'beyhadh', 'kumkum bhagya', 'kundali bhagya',
-  'bigg boss', 'koffee with karan', 'jhalak dikhla ja',
+  // Generic entertainment content markers
+  'entertainment', 'reality show', 'talk show',
+  'comedy show', 'soap opera', 'daily serial',
 ];
 
 // ---------------------------------------------------------------------------
@@ -186,43 +184,15 @@ export const ENTERTAINMENT_KEYWORDS: readonly string[] = [
 
 export const ENTERTAINMENT_CHANNEL_PATTERNS: readonly string[] = [
   // Music labels
-  't-series', 'tseries', 'zee music', 'sony music', 'universal music',
-  'warner music', 'eros now', 'tips music', 'saregama',
-  'lahari music', 'aditya music', 'speed records', 'bvrecordings',
-  'desi music', 'white hill music',
-
-  // Bollywood / Movie
-  'yash raj', 'dharma', 'fox star', 'disney india', 'balaji motion',
-  'zee studios', 'eros', 'pen movies', 'shemaroo',
-
+  'music company', 'records', 'soundtracks', 'music official',
+  // Entertainment media
+  'television', 'entertainment', 'studios', 'motion pictures',
   // Gaming
-  'total gaming', 'techno gamerz', 'dynamo gaming', 'mortal gaming',
-  'jonathan gaming', 'beast boy shub', 'triggered insaan',
-
+  'gaming channel', 'esports official', 'gameplays',
   // Meme / Comedy
-  'bb ki vines', 'carryminati', 'elvish yadav', 'thugesh',
-  'fukra insaan', 'bhuvan bam', 'ashish chanchlani', 'round2hell',
-
-  // Cricket / Sports
-  'bcci', 'star sports', 'sony sports', 'espn cricket',
-
-  // Vlog / Lifestyle
-  'be younic', 'technical guruji', 'mumbiker nikhil',
-  'travel with wife', 'abhi and niyu', 'mumbai meri jaan',
-
-  // Tamil Regional Entertainment
-  'vijay tv', 'sun tv', 'star vijay', 'zee tamil', 'colors tamil',
-  'rowdy baby', 'super singer', 'cook with comali', 'neeya naana',
-  'vj siddhu', 'vj ashwin', 'vj bala',
-
-  // Telugu / Hindi Entertainment Channels
-  'aha video', 'zee telugu', 'etv telugu',
-  'star plus', 'zee tv', 'colors', 'sony entertainment',
-  'eros now', 'shemaroo entertainment',
-
-  // Viral / Trending Creators
-  'mrbeast', 'mrbeast gaming', 'dream', 'technoblade',
-  't-series', 'tseries', 'set india', 'zee music company',
+  'comedy club', 'standup comedy', 'funny clips',
+  // Sports broadcasts
+  'sports channel', 'sports network', 'live sports',
 ];
 
 // ---------------------------------------------------------------------------
@@ -230,35 +200,15 @@ export const ENTERTAINMENT_CHANNEL_PATTERNS: readonly string[] = [
 // ---------------------------------------------------------------------------
 
 export const EDUCATIONAL_CHANNELS: readonly string[] = [
-  // CS / Programming
-  'freecodecamp', 'fireship', 'traversy media', 'web dev simplified',
-  'programming with mosh', 'the net ninja', 'academind', 'kevin powell',
-  'jack herrington', 'theo', 't3.gg', 'primagen', 'theprimeagen',
-  'low level learning', 'computerphile', 'networkchuck', 'techworld with nana',
-  'sentdex', 'corey schafer', 'tech with tim', 'cs dojo', 'clever programmer',
-  'code with antonio', 'lama dev',
+  // Institutional / Academic / OpenCourseWare
+  'academy', 'university', 'college', 'institute', 'school',
+  'opencourseware', 'mit opencourseware', 'stanford online', 'harvard', 'oxford', 'nptel',
+  'crashcourse', 'crash course', 'khan academy', 'ted-ed', 'edureka', 'freecodecamp',
+  'geeksforgeeks',
 
-  // DSA / Interview Prep
-  'neetcode', 'striver', 'take u forward', 'love babbar', 'kunal kushwaha',
-  'apna college', 'jenny lecture', 'jenny\'s lectures', 'gate smashers',
-  'abdul bari', 'techdose', 'neso academy', 'codehelp', 'codewithharry',
-  'code with harry', 'geeksforgeeks', 'back to back swe', 'william fiset',
-  'errichto', 'kartik arora', 'pepcoding',
-
-  // Math / Science / General
-  'numberphile', 'kurzgesagt', 'veritasium', '3blue1brown', 'ted-ed',
-  'crashcourse', 'crash course', 'khan academy', 'mit opencourseware',
-  'stanford online', 'harvard', 'cs50', 'oxford', 'nptel',
-  'mark rober', 'vsauce', 'minutephysics', 'smarter every day',
-  'simone giertz', 'real engineering', 'practical engineering',
-
-  // ML / AI / Data Science
-  'sentdex', 'andrej karpathy', 'yannic kilcher', 'lex fridman',
-  'two minute papers', 'ai explained', 'deepmind', 'openai',
-  'statquest', 'ritvikmath', 'ken jee', 'tina huang',
-
-  // Finance / Business (educational)
-  'ca rahul malodia', 'ca rachana phadke', 'labour law advisor',
+  // Generic educational patterns in channel names
+  'tutorials', 'programming', 'lectures', 'classes', 'education',
+  'learning', 'engineering', 'science', 'mathematics',
 ];
 
 // ---------------------------------------------------------------------------
@@ -284,7 +234,6 @@ export const TOPIC_SYNONYM_MAP: Readonly<Record<string, readonly string[]>> = {
   ],
   'data structures': ['dsa', 'algorithm', 'leetcode', 'binary tree', 'graph'],
   algorithms: ['dsa', 'data structure', 'leetcode', 'complexity', 'sorting'],
-  programming: ['coding', 'code', 'software engineering', 'software development', 'developer', 'project', 'build', 'app'],
 
   // Web Dev
   react: ['reactjs', 'react js', 'react hooks', 'nextjs', 'next.js', 'jsx', 'tsx', 'redux', 'zustand', 'react query', 'vite react', 'frontend'],

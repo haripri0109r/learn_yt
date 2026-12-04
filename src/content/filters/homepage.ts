@@ -12,7 +12,6 @@
 import { SelectorConfig } from '../../config/selectors.config';
 import { UserPrefs } from '../../types';
 import { shouldHide } from '../../lib/should-hide';
-import { triggerNativeNotInterested, injectSuggestAction } from '../recommendations/native-feedback';
 import { escapeHtml } from '../../lib/escape-html';
 import {
   extractMetadata,
@@ -23,9 +22,7 @@ import {
   releaseSkeleton,
   isShortsShelf,
   isShortsItem,
-  extractVideoId,
-  videoClassificationCache,
-  getClassificationCacheKey,
+  isPlayerNode,
 } from './utils';
 
 export function removeLearningHeader(): void {
@@ -40,7 +37,7 @@ function renderLearningHeader(_root: Element, topic: string, isSessionActive = t
   const existing = document.getElementById('ft-learning-header');
   if (existing) {
     if (existing.dataset.sessionActive !== String(isSessionActive) || existing.dataset.topic !== topic) {
-      existing.remove(); // Re-render when mode or topic transitions
+      existing.remove();
     } else {
       return;
     }
@@ -77,7 +74,14 @@ function renderLearningHeader(_root: Element, topic: string, isSessionActive = t
           <div style="font-size:16px; font-weight:700; color:#fff; margin-top:2px;">${safeTopic}</div>
         </div>
       </div>
-      ${isSessionActive ? '<div style="display:flex; gap:8px; flex-shrink:0;">' + '<button id="ft-header-pause" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid #444; background:#272727; color:#fff; transition:background 0.2s;">⏸ Pause</button>' + '<button id="ft-header-end" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:none; background:#cc0000; color:#fff; transition:background 0.2s;">✕ End Session</button>' + '</div>' : '<div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">' + '<span style="padding:6px 14px; border-radius:16px; font-size:12px; font-weight:700; background:#142918; color:#4ade80; border:1px solid #166534; display:inline-flex; align-items:center; gap:6px;">🛡️ Active</span>' + '</div>'}
+      ${isSessionActive ? `
+      <div style="display:flex; gap:8px; flex-shrink:0;">
+        <button id="ft-header-pause" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid #444; background:#272727; color:#fff; transition:background 0.2s;">⏸ Pause</button>
+        <button id="ft-header-end" style="padding:7px 14px; border-radius:16px; font-size:12px; font-weight:700; cursor:pointer; border:none; background:#cc0000; color:#fff; transition:background 0.2s;">✕ End Session</button>
+      </div>` : `
+      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+        <span style="padding:6px 14px; border-radius:16px; font-size:12px; font-weight:700; background:#142918; color:#4ade80; border:1px solid #166534; display:inline-flex; align-items:center; gap:6px;">🛡️ Active</span>
+      </div>`}
     </div>
     <div style="position:relative; max-width:700px; width:100%;">
       <span style="position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:15px; color:#888; pointer-events:none; z-index:1;">🔍</span>
@@ -106,6 +110,12 @@ function renderLearningHeader(_root: Element, topic: string, isSessionActive = t
   // Wire up events
   const searchInput = header.querySelector('#ft-header-search-input') as HTMLInputElement;
   if (searchInput) {
+    searchInput.addEventListener('focus', () => {
+      searchInput.style.borderColor = '#3ea6ff';
+    });
+    searchInput.addEventListener('blur', () => {
+      searchInput.style.borderColor = '#3a3a3a';
+    });
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && searchInput.value.trim()) {
         window.location.href = `/results?search_query=${encodeURIComponent(searchInput.value.trim())}`;
@@ -113,14 +123,6 @@ function renderLearningHeader(_root: Element, topic: string, isSessionActive = t
     });
     // Auto-focus the search box so user can immediately type
     setTimeout(() => searchInput.focus(), 200);
-
-    // Visual styling for focus states (replaces inline CSP-violating handlers)
-    searchInput.addEventListener('focus', () => {
-      searchInput.style.borderColor = '#3ea6ff';
-    });
-    searchInput.addEventListener('blur', () => {
-      searchInput.style.borderColor = '#3a3a3a';
-    });
   }
 
   header.querySelector('#ft-header-pause')?.addEventListener('click', () => {
@@ -176,9 +178,14 @@ export function applyHomepageFilter(
     elements.forEach((el) => {
       // Exclude learning header or fallback cards
       if (el.id === 'ft-learning-header' || el.id === 'ft-homepage-fallback') return;
+      if (isPlayerNode(el)) return;
 
-      // Skip if already processed (WeakSet check)
-      if (processedElements.has(el)) return;
+      // Skip elements already hidden by a parent shelf
+      if (el.closest('[data-learnyt-hidden="true"]')) {
+        el.setAttribute('data-learnyt-hidden', 'true');
+        markAsProcessed(el);
+        return;
+      }
 
       // --- Shorts shelf detection — hide whole section immediately ---
       if (filterShorts && (isShortsShelf(el) || isShortsItem(el))) {
@@ -192,21 +199,14 @@ export function applyHomepageFilter(
         markAsProcessed(el);
         const innerVideos = el.querySelectorAll('ytd-video-renderer, yt-lockup-view-model');
         innerVideos.forEach((innerEl) => {
-          if (processedElements.has(innerEl)) return;
-          const meta = extractMetadata(innerEl);
-          if (meta.isSkeleton) { releaseSkeleton(innerEl as HTMLElement); return; }
-          if (!meta.title && !meta.channel && !meta.ariaLabel) return;
-          markAsProcessed(innerEl);
+          const innerMeta = extractMetadata(innerEl);
+          if (innerMeta.isSkeleton) { releaseSkeleton(innerEl as HTMLElement); return; }
+          if (!innerMeta.title && !innerMeta.channel && !innerMeta.ariaLabel) return;
+          const innerKey = `${innerMeta.title}::${innerMeta.href || innerMeta.videoId || ''}`;
+          if (processedElements.has(innerEl) && innerEl.getAttribute('data-learnyt-key') === innerKey) return;
+          markAsProcessed(innerEl, innerKey);
           foundAny = true;
-          const videoId = extractVideoId(innerEl);
-          const cacheKey = videoId ? getClassificationCacheKey(videoId, topic || '', strictMode) : '';
-          let hide: boolean;
-          if (cacheKey && videoClassificationCache.has(cacheKey)) {
-            hide = videoClassificationCache.get(cacheKey)!;
-          } else {
-            hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
-            if (cacheKey) videoClassificationCache.set(cacheKey, hide);
-          }
+          const hide = shouldHide(innerMeta.title, innerMeta.channel, innerMeta.ariaLabel, keywords, strictMode, innerMeta.description);
           if (hide) {
             hideElement(innerEl as HTMLElement, onHide);
             // Also visually collapse the section wrapper
@@ -225,22 +225,22 @@ export function applyHomepageFilter(
       // releaseSkeleton() releases them from anti-flicker CSS so they don't freeze invisible.
       if (meta.isSkeleton) { releaseSkeleton(el as HTMLElement); return; }
 
-      // If no text at all (non-video element like ads, banners), skip
-      if (!meta.title && !meta.channel && !meta.ariaLabel) return;
+      // If no text at all yet (loading card or skeleton), release from anti-flicker
+      if (!meta.title && !meta.channel && !meta.ariaLabel) {
+        releaseSkeleton(el as HTMLElement);
+        return;
+      }
 
-      // Mark as processed NOW
-      markAsProcessed(el);
+      const videoKey = `${meta.title}::${meta.href || meta.videoId || ''}`;
+
+      // Stale caching check: if already processed and key (title + href) has not changed, skip
+      if (processedElements.has(el) && el.getAttribute('data-learnyt-key') === videoKey) return;
+
+      // Mark as processed with composite key
+      markAsProcessed(el, videoKey);
 
       foundAny = true;
-      const videoId = extractVideoId(el);
-      const cacheKey = videoId ? getClassificationCacheKey(videoId, topic || '', strictMode) : '';
-      let hide: boolean;
-      if (cacheKey && videoClassificationCache.has(cacheKey)) {
-        hide = videoClassificationCache.get(cacheKey)!;
-      } else {
-        hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode);
-        if (cacheKey) videoClassificationCache.set(cacheKey, hide);
-      }
+      const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
 
       if (hide) {
         hideElement(el as HTMLElement, onHide);
@@ -255,6 +255,7 @@ export function applyHomepageFilter(
     checkHomepageFallback(roots[0], topic);
   }
 }
+
 
 function checkHomepageFallback(root: Element, topic: string): void {
   // Exclude the learning header and the fallback itself from the queries
@@ -290,7 +291,9 @@ function checkHomepageFallback(root: Element, topic: string): void {
         <div style="font-size: 36px; margin-bottom: 12px;">🎯</div>
         <h3 style="color: #fff; margin-bottom: 8px;">All recommendations filtered</h3>
         <p style="margin: 0; color: #888; font-size: 14px;">
-          ${topic ? `Use the search bar in the Focus header above to search for &ldquo;${escapeHtml(topic)}&rdquo; videos.` : 'Search for educational topics using the search bar above.'}
+          ${topic
+            ? `Use the search bar in the Focus header above to search for &ldquo;${escapeHtml(topic)}&rdquo; videos.`
+            : 'Search for educational tutorials or courses using the search bar above.'}
         </p>
       `;
       

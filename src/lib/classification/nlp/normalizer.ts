@@ -38,10 +38,11 @@ export function normalize(meta: ClassificationVideoMetadata): NormalizedMetadata
   const capsRatio = alphaChars.length > 0 ? upperChars.length / alphaChars.length : 0;
 
   // --- Build combined text for matching ---
-  // Priority order: title → channel → tags → hashtags → auto-topics → description (truncated)
+  // Priority order: title → channel → category → tags → hashtags → auto-topics → description (truncated)
   const parts = [
     originalTitle,
     channel,
+    meta.category ? `category:${meta.category.toLowerCase()}` : '',
     ...tags,
     ...hashtags,
     ...autoTopics,
@@ -54,7 +55,8 @@ export function normalize(meta: ClassificationVideoMetadata): NormalizedMetadata
   // --- Normalize ---
   const lowered = combined.toLowerCase();
   const emojiStripped = lowered.replace(EMOJI_REGEX, ' ');
-  const normalizedText = emojiStripped.replace(/\s+/g, ' ').trim();
+  const cleanSeparators = emojiStripped.replace(/[@_#|]/g, ' ');
+  const normalizedText = cleanSeparators.replace(/\s+/g, ' ').trim();
 
   // --- Tokenize and stem ---
   const rawTokens = tokenizer.tokenize(normalizedText);

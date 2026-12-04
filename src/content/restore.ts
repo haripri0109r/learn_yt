@@ -14,20 +14,19 @@ export function restoreAllHiddenElements(): void {
     (el as HTMLElement).style.removeProperty('display');
   });
 
-  // Remove fallback messages
+  // Remove fallback messages and overlays
   document.getElementById('ft-homepage-fallback')?.remove();
   document.getElementById('ft-search-fallback')?.remove();
+  document.getElementById('learnyt-player-blocker')?.remove();
 }
 
-/**
- * Called on SPA navigation before re-setting up the observer.
- *
- * The WeakSet in filters/utils.ts automatically handles GC of old elements.
- * This function is kept for any cleanup that IS needed across navigations.
- */
+import { resetProcessedElements } from './filters/utils';
+
 export function clearAllProcessedFlags(): void {
-  // Remove legacy data-ft-processed attributes from any elements that may
-  // have been processed before the WeakSet refactor (backwards compat)
-  const legacyProcessed = document.querySelectorAll('[data-ft-processed]');
-  legacyProcessed.forEach((el) => el.removeAttribute('data-ft-processed'));
+  resetProcessedElements();
+  const legacyProcessed = document.querySelectorAll('[data-ft-processed], [data-ft-processed-title]');
+  legacyProcessed.forEach((el) => {
+    el.removeAttribute('data-ft-processed');
+    el.removeAttribute('data-ft-processed-title');
+  });
 }

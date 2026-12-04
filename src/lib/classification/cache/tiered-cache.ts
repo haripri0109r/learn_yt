@@ -54,6 +54,21 @@ export class TieredCache {
     this.l1.clear();
   }
 
+  /** Clears both L1 memory and persistent L2 storage */
+  async invalidateAll(): Promise<void> {
+    this.l1.clear();
+    this.pendingWrites = {};
+    if (this.pendingFlush) {
+      clearTimeout(this.pendingFlush);
+      this.pendingFlush = null;
+    }
+    try {
+      await chrome.storage.local.remove(STORAGE_KEY);
+    } catch {
+      // chrome.storage not available in unit tests
+    }
+  }
+
   /** Async warm L1 from chrome.storage.local on startup */
   async warmFromStorage(): Promise<void> {
     try {

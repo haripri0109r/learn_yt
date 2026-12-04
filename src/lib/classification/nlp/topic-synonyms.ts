@@ -64,7 +64,6 @@ export const TopicSynonyms: Record<string, string[]> = {
     'programming language', 'syntax', 'debugging', 'refactoring',
     'clean code', 'design pattern', 'solid principles', 'oop',
     'functional programming', 'async', 'concurrency', 'multithreading',
-    'project', 'build', 'app', 'developer',
   ],
 
   // ── Python ──────────────────────────────────────────────────────────────
@@ -172,13 +171,26 @@ export const TopicSynonyms: Record<string, string[]> = {
     'ncert biology', 'anatomy', 'physiology', 'biochemistry',
     'aakash neet', 'allen neet',
   ],
+
+  'dsa': [
+    'dsa', 'data structures', 'algorithm', 'algorithms', 'algorithmic',
+    'leetcode', 'neetcode', 'tree', 'graph', 'linked list', 'dynamic programming',
+    'binary search', 'sorting', 'time complexity', 'space complexity',
+  ],
+
+  'java': [
+    'java', 'jvm', 'jdk', 'jre', 'spring', 'spring boot', 'hibernate',
+    'maven', 'gradle', 'junit', 'jpa', 'microservices', 'object oriented',
+  ],
 };
 
 /**
  * Returns the synonym cluster for a given topic string.
  * Falls back to [topic] if no cluster is found.
+ * Returns empty array if topic is empty or whitespace-only.
  */
 export function getTopicSynonyms(topic: string): string[] {
+  if (!topic) return [];
   const key = topic.toLowerCase().trim();
   if (!key) return [];
   return TopicSynonyms[key] ?? [key];

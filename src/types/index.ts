@@ -23,8 +23,6 @@ export interface UserPrefs {
   filterShorts: boolean;
   /** Strict learning mode: only show videos with score >= 90 */
   strictMode?: boolean;
-  /** Recommendation feedback mode: off (default) | suggest (manual 1-click) | auto (experimental) */
-  recommendationFeedback?: 'off' | 'suggest' | 'auto';
 }
 
 export interface SessionRecord {
@@ -75,6 +73,9 @@ export interface VideoMetadata {
   title: string;
   channel: string;
   ariaLabel: string;
+  href?: string;
+  videoId?: string;
+  description?: string;
   /** True if the element is a loading skeleton (not yet rendered) */
   isSkeleton: boolean;
   /** True if already marked as processed by a previous filter pass */
