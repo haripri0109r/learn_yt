@@ -80,10 +80,12 @@ export function applySearchFilter(
       return;
     }
 
-    // Stale caching check: if already processed and title has not changed, skip
-    if (processedElements.has(el) && el.getAttribute('data-ft-processed-title') === meta.title) return;
+    const videoKey = `${meta.title}::${meta.href || meta.videoId || ''}`;
 
-    markAsProcessed(el, meta.title);
+    // Stale caching check: if already processed and key (title + href) has not changed, skip
+    if (processedElements.has(el) && el.getAttribute('data-learnyt-key') === videoKey) return;
+
+    markAsProcessed(el, videoKey);
 
     const hide = shouldHide(meta.title, meta.channel, meta.ariaLabel, keywords, strictMode, meta.description);
 
@@ -101,8 +103,8 @@ export function applySearchFilter(
     if (shelf.getAttribute('data-learnyt-hidden') === 'true') return;
 
     // Check if the shelf header itself indicates entertainment (e.g. "Latest posts from Vj Siddhu Vlogs")
-    const shelfTitleEl = shelf.querySelector('#title, h2, #title-container');
-    const shelfTitle = shelfTitleEl?.textContent?.trim() || '';
+    const shelfTitleCandidates = Array.from(shelf.querySelectorAll('#title, h2, #title-container'));
+    const shelfTitle = shelfTitleCandidates.map(el => el.textContent?.trim() || '').find(t => t.length > 0) || '';
     if (shelfTitle) {
       const shelfHide = shouldHide(shelfTitle, '', '', keywords, strictMode);
       if (shelfHide) {
