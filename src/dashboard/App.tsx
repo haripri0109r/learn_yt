@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { AnalyticsData, DailyStats, SessionRecord, UserPrefs } from '../types';
+import { downloadHistoryCsv } from '../lib/csv';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -360,6 +361,24 @@ export default function App() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
+          {history.length > 0 && (
+            <button
+              id="ft-export-csv-btn"
+              onClick={() => downloadHistoryCsv(history, 'learnyt-history.csv')}
+              style={{
+                background: '#1e3a5f',
+                color: '#3ea6ff',
+                border: '1px solid #3ea6ff44',
+                borderRadius: 10,
+                padding: '8px 16px',
+                cursor: 'pointer',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              ⬇️ Export CSV
+            </button>
+          )}
           <button
             onClick={() => chrome.runtime.openOptionsPage()}
             style={{

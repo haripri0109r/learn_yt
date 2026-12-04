@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { UserPrefs, SessionRecord, AnalyticsData, DailyStats } from '../types';
 import { CAREER_PATH_PRESETS, CAREER_PATH_NAMES } from '../data/career-paths';
 import { ToggleRight, ToggleLeft, Save, GraduationCap, X, Download, Flame, Shield, BarChart3, Target, Briefcase } from 'lucide-react';
+import { downloadHistoryCsv } from '../lib/csv';
 
 export default function App() {
   const [prefs, setPrefs] = useState<UserPrefs>({
@@ -116,19 +117,7 @@ export default function App() {
   const currentStreak = calculateStreak();
 
   const handleDownloadCSV = () => {
-    if (!history.length) return;
-    const headers = ['Date,Topic,Duration (Seconds),Distractions Hidden'];
-    const rows = history.map(h => `${h.date},"${h.topic.replace(/"/g, '""')}",${h.durationSeconds},${h.hiddenCount}`);
-    const csvContent = headers.concat(rows).join('\n');
-    
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', 'learnyt-history.csv');
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadHistoryCsv(history, 'learnyt-history.csv');
   };
 
   // ─── Analytics Helpers ───
