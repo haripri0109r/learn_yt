@@ -122,8 +122,8 @@ export function buildContext(opts: {
 }): SessionContext {
   const profile = getProfile(opts.profileId ?? DEFAULT_PROFILE_ID);
   return {
-    topic: opts.topic,
-    keywords: opts.keywords,
+    topic: opts.topic ?? '',
+    keywords: opts.keywords ?? [],
     activeProfile: profile,
     flags: { ...DefaultFeatureFlags, ...(opts.flags ?? {}) },
   };
@@ -133,7 +133,7 @@ export function buildContext(opts: {
 // Re-exports (for advanced use)
 // ---------------------------------------------------------------------------
 
-export { ClassificationEngine } from './engine/engine';
+export { ClassificationEngine, isPlaceholderTitle } from './engine/engine';
 export { ChromeMetadataExtractor } from './metadata/chrome-extractor';
 export { DisplayStrategy, DOMRenderer } from './display/display-strategy';
 export { ScoringProfiles, getProfile } from './config/scoring-profiles';
