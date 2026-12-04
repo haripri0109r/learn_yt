@@ -1,10 +1,36 @@
 import { SelectorConfig } from '../../config/selectors.config';
 import { escapeHtml } from '../../lib/escape-html';
-import { shouldHide } from '../../lib/should-hide';
+import { classify, buildContext } from '../../lib/classification';
+import { isShortsNavEntry } from './utils';
+
+/**
+ * DOM JS sweep to hide the Shorts nav button in the sidebar guide.
+ * CSS handles the common case but Shadow-DOM / dynamic render may require JS.
+ * Safe to call repeatedly - skips already-hidden entries.
+ */
+export function hideShortsNavFromDOM(): void {
+  const entries = document.querySelectorAll(
+    'ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer'
+  );
+  entries.forEach((entry) => {
+    if (!isShortsNavEntry(entry)) return;
+    const el = entry as HTMLElement;
+    el.style.setProperty('display', 'none', 'important');
+    el.setAttribute('data-learnyt-shorts-nav', 'hidden');
+  });
+}
+
+
+/**
+ * Checks if a given URL or pathname matches YouTube Shorts.
+ */
+export function isShortsUrl(url: string): boolean {
+  return /(?:^|\/|\.)youtube\.com\/shorts\/|^\/shorts\//i.test(url);
+}
 
 /**
  * Applies Shorts filtering when the user is on the /shorts/* route.
- * Allows educational Shorts and blocks entertainment Shorts.
+ * Completely blocks all Shorts unconditionally.
  */
 export function applyShortsFilter(
   topic: string,
@@ -30,18 +56,38 @@ export function applyShortsFilter(
   }
 
   if (!title) {
-    // If metadata has not loaded yet into active reel or title, wait for mutation
+    // Title hasn't hydrated yet — still block unconditionally (all Shorts are banned).
+    // Use a placeholder; the overlay will update on next mutation if needed.
+    title = 'YouTube Short';
+  }
+
+  // All Shorts content on the /shorts route is blocked unconditionally, including educational content.
+  const lockShortsPlayback = () => {
+    try {
+      const videos = document.querySelectorAll('ytd-shorts video, ytd-reel-video-renderer video, video');
+      videos.forEach((node) => {
+        const v = node as HTMLVideoElement;
+        v.muted = true;
+        if (!v.paused) v.pause();
+        if (!v.dataset.learnytShortsLocked) {
+          v.dataset.learnytShortsLocked = 'true';
+          v.addEventListener('play', () => {
+            if (document.getElementById('learnyt-shorts-blocker')) {
+              v.muted = true;
+              v.pause();
+            }
+          });
+        }
+      });
+    } catch {}
+  };
+
+  if (document.getElementById('learnyt-shorts-blocker')) {
+    lockShortsPlayback();
     return;
   }
 
-  const hide = shouldHide(title, channel, title, keywords, strictMode);
-  if (!hide) {
-    // Educational Short! Allow it!
-    restoreShorts();
-    return;
-  }
-
-  if (document.getElementById('learnyt-shorts-blocker')) return;
+  lockShortsPlayback();
 
   // Mount overlay over entertainment short
   const blocker = document.createElement('div');
@@ -109,6 +155,15 @@ export function hideShortsShelvesInPage(onHide: () => void): void {
 export function restoreShorts(): void {
   const blocker = document.getElementById('learnyt-shorts-blocker');
   if (blocker) blocker.remove();
+
+  try {
+    const videos = document.querySelectorAll('video[data-learnyt-shorts-locked="true"]');
+    videos.forEach((node) => {
+      const v = node as HTMLVideoElement;
+      delete v.dataset.learnytShortsLocked;
+      v.muted = false;
+    });
+  } catch {}
 
   const shortsEl = document.querySelector(SelectorConfig.shorts.player);
   if (shortsEl) {
