@@ -26,11 +26,12 @@ export function isProcessed(el: Element): boolean {
 }
 
 /** Marks an element as processed by adding it to the WeakSet and setting DOM tracking attributes. */
-export function markAsProcessed(el: Element, title?: string): void {
+export function markAsProcessed(el: Element, key?: string): void {
   processedElements.add(el);
   el.setAttribute('data-ft-processed', 'true');
-  if (title) {
-    el.setAttribute('data-ft-processed-title', title);
+  if (key) {
+    el.setAttribute('data-learnyt-key', key);
+    el.setAttribute('data-ft-processed-title', key);
   }
 }
 
@@ -193,6 +194,16 @@ export function extractMetadata(el: Element): VideoMetadata {
     }
   }
 
+  // --- Link / href extraction for composite recycling key ---
+  let href = '';
+  let videoId = '';
+  const anchorWithHref = el.querySelector('a#thumbnail[href], a#video-title-link[href], a#video-title[href], a[href*="/watch"], a[href*="/shorts/"]') as HTMLAnchorElement | null;
+  if (anchorWithHref?.getAttribute('href')) {
+    href = anchorWithHref.getAttribute('href') || '';
+    const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/) || href.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+    if (match) videoId = match[1];
+  }
+
   // --- Description / snippet extraction ---
   let description = '';
   const descEl = el.querySelector('#description-text, yt-formatted-string.metadata-snippet-text, .metadata-snippet-container, #description');
@@ -222,6 +233,8 @@ export function extractMetadata(el: Element): VideoMetadata {
     title,
     channel,
     ariaLabel,
+    href: href || undefined,
+    videoId: videoId || undefined,
     description: description || undefined,
     isSkeleton,
     isProcessed,
@@ -238,24 +251,34 @@ export function extractMetadata(el: Element): VideoMetadata {
  */
 export function isShortsShelf(el: Element): boolean {
   const tag = el.tagName.toLowerCase();
-  // ytd-reel-shelf-renderer or grid-shelf-view-model is always a Shorts shelf
+  // Standard reel shelves
   if (tag === 'ytd-reel-shelf-renderer' || tag === 'grid-shelf-view-model') return true;
 
-  // ytd-rich-section-renderer that contains a reel shelf
+  // Rich section or shelf containing Shorts items/elements/logos
   if (
-    el.tagName.toLowerCase() === 'ytd-rich-section-renderer' &&
-    el.querySelector('ytd-reel-shelf-renderer, ytd-reel-item-renderer')
+    tag === 'ytd-rich-section-renderer' ||
+    tag === 'ytd-shelf-renderer' ||
+    tag === 'ytd-rich-shelf-renderer'
   ) {
-    return true;
-  }
-
-  // ytd-shelf-renderer labelled "Shorts" or containing Shorts items/icons
-  if (el.tagName.toLowerCase() === 'ytd-shelf-renderer') {
-    if (el.querySelector('yt-icon[icon="shorts_logo"], .ytd-shorts-logo, ytd-reel-item-renderer')) {
+    if (el.querySelector('ytd-reel-shelf-renderer, ytd-reel-item-renderer, ytd-rich-shelf-renderer, [is-shorts]')) {
       return true;
     }
-    const title = el.querySelector('#title, h2')?.textContent?.toLowerCase() ?? '';
-    if (title.includes('short')) return true;
+    const hasShortsIcon = !!el.querySelector('yt-icon[icon*="short"], .ytd-shorts-logo, [aria-label*="Shorts" i]');
+    const title = el.querySelector('#title, h2, #title-text')?.textContent?.toLowerCase() ?? '';
+    if (title.includes('short') || hasShortsIcon) {
+      return true;
+    }
+    // Rich section where all video anchors link to /shorts/
+    const anchors = Array.from(el.querySelectorAll('a[href]'));
+    const shortsAnchors = anchors.filter(a => (a as HTMLAnchorElement).getAttribute('href')?.includes('/shorts/'));
+    if (shortsAnchors.length > 0 && !el.querySelector('a[href*="/watch"]')) {
+      return true;
+    }
+  }
+
+  // Any container containing Shorts logo or reel renderer
+  if (el.querySelector('yt-icon[icon="shorts_logo"], .ytd-shorts-logo, ytd-reel-shelf-renderer, ytd-reel-item-renderer')) {
+    return true;
   }
 
   return false;
@@ -265,7 +288,46 @@ export function isShortsShelf(el: Element): boolean {
  * Returns true if an element is itself a short video item (reel item).
  */
 export function isShortsItem(el: Element): boolean {
-  if (el.tagName.toLowerCase() === 'ytd-reel-item-renderer') return true;
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'ytd-reel-item-renderer') return true;
   if (el.querySelector('ytd-reel-item-renderer')) return true;
+  if (el.hasAttribute('is-shorts')) return true;
+  const link = el.querySelector('a[href*="/shorts/"]');
+  if (link && !el.querySelector('a[href*="/watch"]')) return true;
+  return false;
+}
+
+/**
+ * Returns true if the guide entry renderer is the Shorts nav button.
+ * YouTube sometimes omits href="/shorts" and only sets title="Shorts".
+ * Checks all known attribute combinations (href, title, aria-label, text).
+ */
+export function isShortsNavEntry(el: Element): boolean {
+  const tag = el.tagName.toLowerCase();
+  if (tag !== 'ytd-guide-entry-renderer' && tag !== 'ytd-mini-guide-entry-renderer') return false;
+
+  // Check anchor title / href
+  const anchor = el.querySelector('a#endpoint, a[href]') as HTMLAnchorElement | null;
+  if (anchor) {
+    const href = anchor.getAttribute('href') || '';
+    const title = anchor.getAttribute('title') || '';
+    if (href.includes('/shorts') || title.toLowerCase() === 'shorts') return true;
+  }
+
+  // Check yt-formatted-string title attribute
+  const fmtStr = el.querySelector('yt-formatted-string[title]');
+  if (fmtStr?.getAttribute('title')?.toLowerCase() === 'shorts') return true;
+
+  // Check yt-icon icon*="short"
+  if (el.querySelector('yt-icon[icon*="short"]')) return true;
+
+  // Check aria-label on the entry itself
+  const ariaLabel = el.getAttribute('aria-label') || '';
+  if (ariaLabel.toLowerCase() === 'shorts') return true;
+
+  // Check visible text
+  const text = el.querySelector('yt-formatted-string, .title, #title')?.textContent?.trim().toLowerCase();
+  if (text === 'shorts') return true;
+
   return false;
 }
