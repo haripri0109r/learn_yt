@@ -20,6 +20,59 @@ style.textContent = `
     pointer-events: none !important;
   }
 
+  /* =========================================================================
+     100% TOTAL SHORTS BAN: Blanket CSS suppression across all YouTube surfaces
+     ========================================================================= */
+
+  /* Left sidebar & mini-guide Shorts navigation buttons —
+     YouTube sometimes omits href="/shorts" and only sets title="Shorts" on the anchor.
+     Match ALL possible attribute combinations to guarantee elimination. */
+  ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-guide-entry-renderer:has(a[href*="/shorts"]),
+  ytd-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-guide-entry-renderer:has(yt-formatted-string[title="Shorts"]),
+  ytd-guide-entry-renderer:has(yt-icon[icon*="short"]),
+  ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[href*="/shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(yt-formatted-string[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(yt-icon[icon*="short"]),
+  ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+  a#endpoint[title="Shorts"],
+  a#endpoint[href^="/shorts"],
+  a#endpoint[href*="/shorts"],
+
+  /* Shorts shelves and carousels on Homepage, Search, Subscriptions, Watch & Channels */
+  ytd-reel-shelf-renderer,
+  ytd-rich-shelf-renderer[is-shorts],
+  grid-shelf-view-model[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  ytd-rich-section-renderer:has(a[href*="/shorts/"]),
+  ytd-rich-section-renderer:has(yt-icon[icon*="short"]),
+  ytd-shelf-renderer:has(a[href*="/shorts/"]),
+  ytd-reel-item-renderer,
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+
+  /* Channel Shorts Tab */
+  yt-tab-shape[tab-title="Shorts"],
+  tp-yt-paper-tab:has([title="Shorts"]),
+
+  /* Individual video cards linking to /shorts/ */
+  ytd-rich-item-renderer:has(a[href*="/shorts/"]),
+  ytd-video-renderer:has(a[href*="/shorts/"]),
+  ytd-compact-video-renderer:has(a[href*="/shorts/"]),
+  yt-lockup-view-model:has(a[href*="/shorts/"]),
+  ytd-grid-video-renderer:has(a[href*="/shorts/"]) {
+    display: none !important;
+  }
+
+  /* Watch Page Endscreen Video Overlays & Video Wall stills (distraction suppression) */
+  .ytp-ce-element,
+  .ytp-videowall-still {
+    display: none !important;
+  }
+
   /* Playlist panel items represent the playback queue — ensure always visible & interactive */
   #playlist yt-lockup-view-model,
   #playlist ytd-compact-video-renderer,
