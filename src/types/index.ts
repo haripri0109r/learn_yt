@@ -73,6 +73,8 @@ export interface VideoMetadata {
   title: string;
   channel: string;
   ariaLabel: string;
+  href?: string;
+  videoId?: string;
   description?: string;
   /** True if the element is a loading skeleton (not yet rendered) */
   isSkeleton: boolean;
