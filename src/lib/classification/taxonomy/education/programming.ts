@@ -18,6 +18,8 @@ const module: TaxonomyCategoryModule = {
         'design pattern', 'design patterns', 'solid principles', 'refactoring', 'debugging',
         'oop', 'object oriented', 'functional programming',
         'backend', 'frontend', 'full stack', 'fullstack', 'rest api', 'microservices',
+        'programming language', 'programming languages', 'coding roadmap', 'cs roadmap',
+        'developer roadmap', 'software engineer roadmap', 'freecodecamp',
       ],
     },
     python: {

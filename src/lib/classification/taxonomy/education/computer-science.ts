@@ -24,6 +24,12 @@ const module: TaxonomyCategoryModule = {
         'binary search', 'two pointer', 'sliding window', 'fast slow pointer',
         'time complexity', 'space complexity', 'big o notation', 'big-o',
         'leetcode', 'competitive programming', 'codeforces', 'hackerrank', 'codechef',
+        'dsa sheet', 'strivers a2z dsa sheet', 'strivers a2z', 'striver', 'strivers', 'take u forward', 'takeuforward',
+        'neetcode', 'neetcode 150', 'blind 75',
+        'coding interview', 'coding interview preparation', 'technical interview', 'tech interview',
+        'faang interview', 'placement preparation', 'campus placement',
+        'leetcode contest', 'dsa roadmap', 'cp roadmap',
+        'abdul bari', 'love babbar', 'kunal kushwaha', 'codewithharry', 'apna college', 'gate smashers', "jenny's lectures",
       ],
     },
     operating_systems: {
