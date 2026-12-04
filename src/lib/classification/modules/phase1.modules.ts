@@ -55,7 +55,7 @@ export class EduScorerModule implements ClassificationModule {
       matchedCategories.add('GENERAL_EDUCATION');
     }
 
-    if (/\b(?:what is|how to|why does|how do|introduction to|step by step|for beginners|from scratch|crash course|full course|cheat sheet)\b/i.test(rawText)) {
+    if (/\b(?:what is|how to|why does|how do|how [a-z0-9_-]+ (?:work|works|are made|produce|functions)|introduction to|step by step|for beginners|from scratch|crash course|full course|cheat sheet)\b/i.test(rawText)) {
       rawScore += 40;
       matchedKeywords.push('structural:instructional-phrasing');
       matchedCategories.add('GENERAL_EDUCATION');
@@ -198,29 +198,60 @@ export class IntentScorerModule implements ClassificationModule {
   readonly featureFlag = null;
 
   evaluate(meta: NormalizedMetadata, ctx: SessionContext): ModuleResult {
-    const synonyms = getTopicSynonyms(ctx.topic);
-    const synonymStems = synonyms.map(s => stemmer.stem(s.toLowerCase()));
-    const videoStems = meta.tokens; // already stemmed by normalizer
+    const rawTopic = ctx.topic ?? '';
+    const normalizedTopic = rawTopic.toLowerCase().trim();
+
+    if (!normalizedTopic) {
+      return {
+        moduleId: this.id,
+        moduleVersion: this.version,
+        score: 0,
+        weight: 1.0,
+        matchedKeywords: [],
+        reasons: ['No active topic specified for intent scoring'],
+      };
+    }
+
+    const synonyms = getTopicSynonyms(normalizedTopic);
+    // Filter out any empty, whitespace, or short synonym stems
+    const validPairs = synonyms
+      .map(s => ({ original: s, cleaned: s.toLowerCase().trim() }))
+      .filter(p => p.cleaned.length >= 2)
+      .map(p => ({ original: p.original, stem: stemmer.stem(p.cleaned) }))
+      .filter(p => p.stem.length >= 2);
+
+    if (validPairs.length === 0) {
+      return {
+        moduleId: this.id,
+        moduleVersion: this.version,
+        score: 0,
+        weight: 1.0,
+        matchedKeywords: [],
+        reasons: [`No valid synonyms found for "${normalizedTopic}"`],
+      };
+    }
+
+    const videoStems = meta.tokens.filter(t => t && t.length >= 2); // already stemmed by normalizer
 
     let rawScore = 0;
     const matched: string[] = [];
 
     for (const vStem of videoStems) {
-      for (let i = 0; i < synonymStems.length; i++) {
-        const sStem = synonymStems[i];
+      for (const pair of validPairs) {
+        const sStem = pair.stem;
         if (vStem === sStem) {
           rawScore += 15;  // exact stem match
-          matched.push(synonyms[i]);
+          matched.push(pair.original);
           break;
         }
-        if (vStem.startsWith(sStem) || sStem.startsWith(vStem)) {
+        if (sStem.length >= 3 && vStem.length >= 3 && (vStem.startsWith(sStem) || sStem.startsWith(vStem))) {
           rawScore += 8;   // partial match
-          matched.push(`~${synonyms[i]}`);
+          matched.push(`~${pair.original}`);
           break;
         }
-        if (levenshtein(vStem, sStem, 2) <= 2) {
+        if (sStem.length >= 4 && vStem.length >= 4 && levenshtein(vStem, sStem, 2) <= 2) {
           rawScore += 4;   // fuzzy match (typo tolerance)
-          matched.push(`≈${synonyms[i]}`);
+          matched.push(`≈${pair.original}`);
           break;
         }
       }
@@ -236,7 +267,7 @@ export class IntentScorerModule implements ClassificationModule {
       matchedKeywords: [...new Set(matched)].slice(0, 10),
       reasons: score > 0
         ? [`Intent match (${score.toFixed(0)}): synonym hits: ${[...new Set(matched)].slice(0, 5).join(', ')}`]
-        : [`Low intent — few synonym hits for "${ctx.topic}"`],
+        : [`Low intent — few synonym hits for "${normalizedTopic}"`],
     };
   }
 }
