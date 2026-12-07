@@ -1,138 +1,68 @@
-# LearnYT 🚀
+# LearnYT
 
-Transform YouTube into a focused learning environment.
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20LearnYT%20v1.2.0-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ojdmdeemjjbffpdcihmgnofhkkmaaomb)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-0ea5e9?style=for-the-badge)](public/manifest.json)
+[![Privacy](https://img.shields.io/badge/Privacy-Local--First-22c55e?style=for-the-badge)](https://haripri0109r.github.io/learn_yt/privacy-policy.html)
 
-## 📖 Overview
+**Transform YouTube into a distraction-free learning environment.**
 
-LearnYT is a browser extension designed to help students, developers, and lifelong learners stay productive on YouTube. The extension reduces distractions by filtering non-educational content, blocking Shorts, and prioritizing learning-focused videos, enabling users to maintain focus while studying or researching.
+👉 **[Install LearnYT from the Chrome Web Store](https://chromewebstore.google.com/detail/ojdmdeemjjbffpdcihmgnofhkkmaaomb)**
 
-## ✨ Features
+---
 
-* 🎯 Educational content prioritization
-* 🚫 YouTube Shorts blocking
-* 🧹 Distraction-free homepage experience
-* 📺 Channel whitelisting and management
-* ⚙️ Customizable filtering preferences
-* 💾 Persistent local storage using `chrome.storage.local`
-* 🔄 Real-time feed filtering
-* 🚀 Lightweight and fast performance
-* 🔒 Privacy-focused (all data stored locally)
+## 📖 Overview (v1.2.0)
 
-## 🛠️ Tech Stack
+LearnYT is a Manifest V3 Chrome extension built for students, developers, and lifelong learners who use YouTube to study. Rather than relying on brittle entertainment blocklists alone, LearnYT v1.2.0 enforces an **Educational-First** filtering architecture directly in your browser so you stay focused on your study topic without distractions.
 
-### Frontend
+### ✨ Key Features
 
-* React 19
-* TypeScript 5
-* Vite 6
+- **🎯 Educational-First Feed Filtering**: Filters YouTube's **Homepage**, **Search Results**, **Watch Sidebar**, and **Subscriptions** (`/feed/subscriptions`, `/feed/channels`, and left Subscriptions drawer) to show affirmatively educational content while hiding entertainment and off-topic clickbait.
+- **🚫 100% YouTube Shorts Elimination**: Unconditionally pauses, mutes, locks playback, and blocks `/shorts/*` routes (including educational Shorts), while hiding Shorts navigation buttons, shelves, carousels, and channel Shorts tabs across YouTube.
+- **🛡️ Active Watch-Page Protection**: Guards against unhydrated placeholder titles (`"(110) YouTube"`), discards stale SPA metadata on navigation, and pauses/mutes/locks confirmed entertainment videos inside `#movie_player`—while leaving educational videos and active playlists untouched.
+- **🧭 Personalized Learning Paths & Custom Topics**: Start Focus, Strict, or Always-On sessions with built-in career paths (**AI/ML**, **Data Science**, **Java Full Stack**, **Cyber Security**, **DevOps**, **UI/UX**) or custom study topics and keywords.
+- **📊 Local Focus Analytics & CSV Export**: Track daily blocked/allowed counts, Shorts blocked, learning time, and session history in the built-in dashboard, with one-click RFC-4180 CSV export.
+- **🔒 100% Local-First Privacy**: All classification, keyword expansion, preferences, and analytics run locally on your device using `chrome.storage.local`—zero external servers, zero telemetry, and zero third-party tracking.
 
-### Browser Extension
+---
 
-* Chrome Extension Manifest V3
-* Chrome Extension APIs (`chrome.storage`, `chrome.tabs`, `chrome.runtime`)
+## 🚀 How to Install
 
-### Storage
+### Option 1: Chrome Web Store (Recommended)
 
-* `chrome.storage.local` — all data stored on-device, never transmitted
+1. Visit **[LearnYT on the Chrome Web Store](https://chromewebstore.google.com/detail/ojdmdeemjjbffpdcihmgnofhkkmaaomb)**.
+2. Click **Add to Chrome**.
+3. Pin the LearnYT icon to your toolbar, enter your study topic (e.g., `DSA`, `Spring Boot`, `Machine Learning`), and start a session.
 
-## 🏗️ Architecture
-
-```text
-YouTube Page
-      │
-      ▼
-Content Scanner
-      │
-      ▼
-Filtering Engine
-      │
- ┌────┴────┐
- │         │
-Hide     Allow
-Content  Content
-      │
-      ▼
-Clean Learning Feed
-```
-
-## 🎯 Problem Statement
-
-YouTube is one of the best learning platforms available today, but recommendation algorithms often promote entertainment content, Shorts, and distractions that reduce productivity.
-
-LearnYT helps users:
-
-* Stay focused on educational content
-* Reduce time wasted on distractions
-* Create a personalized learning environment
-* Improve study and research efficiency
-
-## 🚀 Installation
-
-### Clone Repository
+### Option 2: Build & Load Unpacked Locally
 
 ```bash
 git clone https://github.com/haripri0109r/learn_yt.git
 cd learn_yt
-```
-
-### Install Dependencies
-
-```bash
 npm install
-```
-
-### Start Development
-
-```bash
-npm run dev
-```
-
-### Build Extension
-
-```bash
 npm run build
 ```
 
-### Load into Chrome
+1. Open Chrome and navigate to `chrome://extensions`.
+2. Enable **Developer mode** (top-right).
+3. Click **Load unpacked** and select the generated `dist/` directory.
 
-1. Open Chrome
-2. Navigate to `chrome://extensions`
-3. Enable **Developer Mode**
-4. Click **Load Unpacked**
-5. Select the generated build folder
+---
 
-## 📸 Screenshots
+## 🛠️ Tech Stack
 
-Add screenshots here:
+- **Frontend**: React 19, TypeScript 5, Tailwind CSS 4, Vite 6
+- **Extension Architecture**: Chrome Manifest V3 (`storage`, `activeTab`, `tabs`, host-scoped to `*://*.youtube.com/*`) with self-contained IIFE content bundles (`document_start` CSS + `document_idle` observer/classifier)
+- **Storage**: `chrome.storage.local` only
 
-* Homepage Filtering
-* Shorts Blocking
-* Settings Panel
-* Channel Management
+---
 
-## 🔒 Privacy
+## 🔒 Privacy Policy
 
-LearnYT stores focus data locally and does not transmit or sell user data.
+LearnYT processes all YouTube metadata and stores all preferences, session history, and analytics locally on your device. Read the full policy here:
 
-All preferences and settings are stored locally on the user's device using `chrome.storage.local`.
+👉 **[LearnYT Privacy Policy](https://haripri0109r.github.io/learn_yt/privacy-policy.html)**
 
-## 🌟 Future Enhancements
-
-* AI-based video classification
-* Smart learning recommendations
-* Productivity analytics dashboard
-* Focus session tracking
-* Cross-browser support
-* Cloud synchronization
-
-## 🤝 Contributing
-
-Contributions are welcome!
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Open a Pull Request
+---
 
 ## 📄 License
 
@@ -140,6 +70,4 @@ This project is licensed under the MIT License.
 
 ## 👨‍💻 Author
 
-**Haripriyan A**
-
-Passionate about building productivity tools, AI applications, and developer-focused solutions.
+**Haripriyan A** — [GitHub](https://github.com/haripri0109r)
