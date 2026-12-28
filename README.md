@@ -1,6 +1,6 @@
 # LearnYT
 
-[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install%20LearnYT%20v1.2.0-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ojdmdeemjjbffpdcihmgnofhkkmaaomb)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-500%2B%20Installs-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/ojdmdeemjjbffpdcihmgnofhkkmaaomb)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-0ea5e9?style=for-the-badge)](public/manifest.json)
 [![Privacy](https://img.shields.io/badge/Privacy-Local--First-22c55e?style=for-the-badge)](https://haripri0109r.github.io/learn_yt/privacy-policy.html)
 
